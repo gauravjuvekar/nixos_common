@@ -8,6 +8,7 @@
 
   hostinfo = {
     isRemotelyAccessible = false;
+    useNixRemoteBuilder = true;
     isLaptop = true;
     hostname = "lt2";
     domainname = "roam.gjuvekar.com";

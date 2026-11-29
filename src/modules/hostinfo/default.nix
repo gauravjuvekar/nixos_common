@@ -28,6 +28,8 @@ in
           default = cfg.isServer;
           description = "Remotely accessible over cloudflared tunnels";
         };
+        isNixRemoteBuilder = lib.mkEnableOption "trusted remote Nix builds over SSH and a signed binary cache";
+        useNixRemoteBuilder = lib.mkEnableOption "using dt.local as a remote Nix builder";
         isLaptop = lib.mkOption {
           type = lib.types.bool;
           description = "Is laptop?";

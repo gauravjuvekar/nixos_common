@@ -13,6 +13,7 @@
 
   hostinfo = {
     isServer = true;
+    useNixRemoteBuilder = true;
     isLaptop = false;
     hostname = "rpi";
     domainname = "sc.gjuvekar.com";

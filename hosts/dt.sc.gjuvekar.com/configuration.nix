@@ -1,5 +1,6 @@
 {
   config,
+  lib,
   pkgs,
   ...
 }:
@@ -18,6 +19,7 @@
     isLaptop = false;
     isLocalGraphical = true;
     isRemotelyAccessible = true;
+    isNixRemoteBuilder = true;
     hostname = "dt";
     domainname = "sc.gjuvekar.com";
     primaryUsername = "gaurav";
@@ -67,7 +69,7 @@
 
   system.copySystemConfiguration = false;
 
-  age.rekey.hostPubkey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBmEgqsCVOhdqv9mChSwFjqdMBOS4K4ojkGH6AcH+8Nh root@dt";
+  age.rekey.hostPubkey = lib.removeSuffix "\n" (builtins.readFile ../../keys/dt.sc.gjuvekar.com.pub);
 
   # This value determines the NixOS release from which the default
   # settings for stateful data, like file locations and database versions
