@@ -36,6 +36,10 @@ if [[ ! $piv_info =~ ^PIV\ version:[[:blank:]]+([0-9]+)\.([0-9]+)\. ]] ||
    (( BASH_REMATCH[1] < 5 || (BASH_REMATCH[1] == 5 && BASH_REMATCH[2] < 4) )); then
   die 'An AES-256 PIV management key requires YubiKey firmware 5.4 or newer.'
 fi
+key_algorithm=ECCP384
+if (( BASH_REMATCH[1] > 5 || BASH_REMATCH[2] >= 7 )); then
+  key_algorithm=ED25519
+fi
 
 device_info=$("${ykman_device[@]}" info)
 form_factor=$(sed -n 's/^Form factor:[[:blank:]]*//p' <<< "$device_info")
@@ -80,19 +84,30 @@ if grep -Fxq 'WARNING: Using default Management key!' <<< "$piv_info"; then
   current_management_key_args=(--management-key 010203040506070801020304050607080102030405060708)
 fi
 
-printf 'Creating %s. Set the PIV PIN and PUK when prompted.\n' "$subject"
+printf 'Creating %s with %s. Set the PIV PIN and PUK when prompted.\n' "$subject" "$key_algorithm"
 "${piv[@]}" access change-pin "${current_pin_args[@]}"
 "${piv[@]}" access change-puk "${current_puk_args[@]}"
 "${piv[@]}" access change-management-key --algorithm AES256 --generate --protect "${current_management_key_args[@]}"
 require_empty_signing_slot
 
-"${piv[@]}" keys generate --algorithm ECCP384 --pin-policy ALWAYS --touch-policy ALWAYS 9c "$work/ca.pub"
+"${piv[@]}" keys generate --algorithm "$key_algorithm" --pin-policy ALWAYS --touch-policy ALWAYS 9c "$work/ca.pub"
 "${piv[@]}" certificates generate --subject "$subject" --hash-algorithm SHA512 --valid-days 3650 9c "$work/ca.pub"
 "${piv[@]}" certificates export 9c "$work/ca.crt"
 
 slot_key=$("${piv[@]}" keys export 9c -)
 [[ $slot_key == "$(<"$work/ca.pub")" ]] || die "Slot 9C on YubiKey $serial returned a different CA public key."
-ssh_key=$(ssh-keygen -i -m PKCS8 -f "$work/ca.pub")
+# ssh-keygen -i -m PKCS8 rejects Ed25519 public keys (OpenSSH #3195, #3838).
+# https://bugzilla.mindrot.org/show_bug.cgi?id=3838
+ssh_key=$("${ykman_device[@]}" script --force - "$work/ca.pub" <<'PY'
+import sys
+from pathlib import Path
+
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat, load_pem_public_key
+
+key = load_pem_public_key(Path(sys.argv[1]).read_bytes())
+print(key.public_bytes(Encoding.OpenSSH, PublicFormat.OpenSSH).decode("ascii"))
+PY
+)
 printf '%s Public key for Digital Signature\n' "$ssh_key" > "$work/ssh-signing-key.pub"
 
 for artifact in "${artifacts[@]}"; do
