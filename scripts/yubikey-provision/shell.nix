@@ -1,6 +1,7 @@
 { pkgs }:
 pkgs.mkShellNoCC {
   packages = with pkgs; [
+    openssh
     pam_u2f
     yubikey-manager
   ];
