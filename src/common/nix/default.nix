@@ -62,11 +62,11 @@ in
             isSystemUser = true;
             group = builderUser;
             shell = pkgs.bash;
+            openssh.authorizedPrincipals = [
+              "role:${builderUser}@${principalDomain}"
+              "role:${builderUser}@${hostinfo.fqdn}"
+            ];
           };
-          environment.etc."ssh/authorized_principals.d/${builderUser}".text = ''
-            role:${builderUser}@${principalDomain}
-            role:${builderUser}@${hostinfo.fqdn}
-          '';
 
           services.openssh.extraConfig = lib.mkAfter ''
             Match User ${builderUser}

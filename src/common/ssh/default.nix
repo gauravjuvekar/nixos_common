@@ -44,10 +44,10 @@ in
           allowedUDPPorts = [ 22 ];
         };
 
-        environment.etc = lib.optionalAttrs (personalHost && primaryUsername != null) {
-          "ssh/authorized_principals.d/${primaryUsername}".text = ''
-            user:${primaryUsername}@${personalDomain}
-          '';
+        users.users = lib.optionalAttrs (personalHost && primaryUsername != null) {
+          ${primaryUsername}.openssh.authorizedPrincipals = [
+            "user:${primaryUsername}@${personalDomain}"
+          ];
         };
 
         programs.ssh.knownHosts = lib.mkIf personalHost (
