@@ -26,6 +26,7 @@ let
       in
       lib.nameValuePair "cftun.${remote.fqdn} ssh.cftun.${remote.fqdn} ${tunnelHostname}" {
         HostName = tunnelHostname;
+        HostKeyAlias = remote.fqdn;
         User = if remote.primaryUsername == null then "root" else remote.primaryUsername;
         ProxyCommand = "${pkgs.cloudflared}/bin/cloudflared access ssh --hostname %h";
       }
