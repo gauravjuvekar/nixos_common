@@ -223,6 +223,12 @@
       nixosConfigurations = builtins.mapAttrs (
         _: args: inputs.nixpkgs-patcher.lib.nixosSystem args
       ) self.nixosConfigurationArgs;
+
+      # Reading remote host metadata must not build patches for another architecture.
+      nixosHostInfo = map (
+        args:
+        (inputs.nixpkgs.lib.nixosSystem (builtins.removeAttrs args [ "nixpkgsPatcher" ])).config.hostinfo
+      ) (builtins.attrValues self.nixosConfigurationArgs);
     }
     // inputs.flake-utils.lib.eachDefaultSystem (
       system:

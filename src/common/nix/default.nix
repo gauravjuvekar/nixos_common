@@ -111,7 +111,6 @@ in
 
           programs.ssh.extraConfig = ''
             Match originalhost dt.local user ${builderUser}
-              HostKeyAlias dt.sc.gjuvekar.com
               HostKeyAlgorithms ssh-ed25519-cert-v01@openssh.com
               StrictHostKeyChecking yes
               ConnectTimeout 5

@@ -15,14 +15,9 @@ let
     }
     ."${moduleContext}";
   isClient = hostinfo.isLocalGraphical && lib.strings.hasSuffix ".gjuvekar.com" hostinfo.fqdn;
-  # Reading remote host metadata must not build patches for another architecture.
-  hosts = map (
-    args:
-    (inputs.nixpkgs.lib.nixosSystem (builtins.removeAttrs args [ "nixpkgsPatcher" ])).config.hostinfo
-  ) (lib.attrValues inputs.self.nixosConfigurationArgs);
   tunnelServers = lib.filter (
     remote: remote.isRemotelyAccessible && remote.fqdn != hostinfo.fqdn
-  ) hosts;
+  ) inputs.self.nixosHostInfo;
   tunnelSshSettings = lib.listToAttrs (
     map (
       remote:

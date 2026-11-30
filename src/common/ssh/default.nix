@@ -1,5 +1,6 @@
 {
   config,
+  inputs,
   lib,
   moduleContext,
   osConfig ? null,
@@ -17,6 +18,14 @@ let
   personalHost = lib.hasSuffix ".${personalDomain}" hostinfo.fqdn;
   inherit (hostinfo) primaryUsername;
   hostCertificateFile = ../../../keys + "/${hostinfo.fqdn}-cert.pub";
+  hostKeyAliases = {
+    localhost.HostKeyAlias = hostinfo.fqdn;
+  }
+  // lib.listToAttrs (
+    map (
+      host: lib.nameValuePair "${host.hostname}.local" { HostKeyAlias = host.fqdn; }
+    ) inputs.self.nixosHostInfo
+  );
   caKeyFiles = [
     ../../../keys/yk5a-22897261-ssh-signing-key.pub
     ../../../keys/yk5a-33209627-ssh-signing-key.pub
@@ -36,6 +45,7 @@ in
           pkgs.sshfs
           pkgs.sshpass
         ];
+        programs.ssh.settings = hostKeyAliases;
       };
 
       "nixos-system" = {
@@ -49,6 +59,12 @@ in
             "user:${primaryUsername}@${personalDomain}"
           ];
         };
+
+        programs.ssh.hosts = lib.listToAttrs (
+          lib.imap0 (order: name: lib.nameValuePair name (hostKeyAliases.${name} // { inherit order; })) (
+            builtins.attrNames hostKeyAliases
+          )
+        );
 
         programs.ssh.knownHosts = lib.mkIf personalHost (
           lib.listToAttrs (
