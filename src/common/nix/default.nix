@@ -78,10 +78,13 @@ in
               PermitUserRC no
           '';
 
-          services.nix-serve = {
+          services.harmonia.cache = {
             enable = true;
-            openFirewall = true;
-            secretKeyFile = config.age.secrets.nix-binary-cache-priv-key.path;
+            signKeyPaths = [ config.age.secrets.nix-binary-cache-priv-key.path ];
+            settings = {
+              bind = "0.0.0.0:5000";
+              priority = 30;
+            };
           };
 
           age.secrets.nix-binary-cache-priv-key.rekeyFile =
