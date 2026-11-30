@@ -15,6 +15,7 @@ let
     ."${moduleContext}";
   builderUser = "nix-builder";
   builderKey = "/root/.ssh/${builderUser}";
+  builderHost = "dt.local";
   principalDomain = lib.concatStringsSep "." (
     lib.takeEnd 2 (lib.splitString "." hostinfo.domainname)
   );
@@ -96,7 +97,7 @@ in
             settings.builders-use-substitutes = true;
             buildMachines = [
               {
-                hostName = "dt.local";
+                hostName = builderHost;
                 protocol = "ssh-ng";
                 sshUser = builderUser;
                 sshKey = builderKey;
@@ -109,12 +110,11 @@ in
             ];
           };
 
-          programs.ssh.extraConfig = ''
-            Match originalhost dt.local user ${builderUser}
-              HostKeyAlgorithms ssh-ed25519-cert-v01@openssh.com
-              StrictHostKeyChecking yes
-              ConnectTimeout 5
-          '';
+          programs.ssh.hosts.${builderHost} = {
+            HostKeyAlgorithms = "ssh-ed25519-cert-v01@openssh.com";
+            StrictHostKeyChecking = true;
+            ConnectTimeout = 5;
+          };
 
           system.activationScripts.nix-builder-key = ''
             if [ ! -e ${builderKey} ]; then
