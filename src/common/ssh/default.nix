@@ -93,7 +93,7 @@ in
                     "*.local"
                     "localhost"
                   ];
-                  publicKeyFile = keyFile;
+                  publicKey = lib.strings.trim (builtins.readFile keyFile);
                 }
               ) caKeyFiles
             )
