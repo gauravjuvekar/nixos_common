@@ -56,7 +56,11 @@ in
               keyFile:
               lib.nameValuePair (builtins.baseNameOf keyFile) {
                 certAuthority = true;
-                hostNames = [ "*.${personalDomain}" ];
+                hostNames = [
+                  "*.${personalDomain}"
+                  "*.local"
+                  "localhost"
+                ];
                 publicKeyFile = keyFile;
               }
             ) caKeyFiles
