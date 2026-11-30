@@ -24,6 +24,22 @@ in
       };
 
       "nixos-system" = lib.mkIf hostinfo.isLocalGraphical {
+        # SANE now requires backend names that the Brother packages at this pin omit.
+        nixpkgs.overlays = [
+          (_final: prev: {
+            brscan4 = prev.brscan4.overrideAttrs (old: {
+              passthru = (old.passthru or { }) // {
+                saneBackendNames = [ "brother4" ];
+              };
+            });
+            brscan5 = prev.brscan5.overrideAttrs (old: {
+              passthru = (old.passthru or { }) // {
+                saneBackendNames = [ "brother5" ];
+              };
+            });
+          })
+        ];
+
         hardware.sane = {
           enable = true;
           brscan4.enable = true;
