@@ -8,14 +8,7 @@ let
         inherit (pkgs) config;
       };
     in
-    masterPkgs.codex.overrideAttrs (old: {
-      # The cargo hook requests system libraries absent from Codex's inputs.
-      dontCargoUseSystemLibs = true;
-      # LLVM optimization of Codex's large crates needs more compiler stack.
-      env = old.env // {
-        RUST_MIN_STACK = "67108864";
-      };
-    });
+    masterPkgs.codex;
 in
 rec {
   codex = defaultCodex;
