@@ -101,6 +101,7 @@ in
                 protocol = "ssh-ng";
                 sshUser = builderUser;
                 sshKey = builderKey;
+                maxJobs = 16;
                 systems = [
                   "x86_64-linux"
                   "aarch64-linux"
