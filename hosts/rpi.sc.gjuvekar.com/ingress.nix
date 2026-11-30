@@ -11,87 +11,91 @@ let
     "sc.idm.gjuvekar.com" = "kanidm";
     "sc.hass.gjuvekar.com" = "homeassistant";
   };
-  caddy = pkgs.caddy.withPlugins {
-    plugins = [ "github.com/caddy-dns/googleclouddns@v1.1.0" ];
-    hash = "sha256-umFtfmCKlkDHOBcvd3TULodegnLkwg3wiD01q92qqLM=";
-  };
+  certName = "idm.gjuvekar.com";
+  cert = config.security.acme.certs.${certName};
+  renewService = "acme-order-renew-${certName}";
+  caHost = "acme-v02.api.letsencrypt.org";
 in
 {
-  security.acme.defaults.email = "gauravjuvekar@gmail.com";
+  security.acme = {
+    defaults.email = "gauravjuvekar@gmail.com";
+    certs.${certName} = {
+      server = config.services.caddy.acmeCA;
+      extraDomainNames = lib.remove certName (builtins.attrNames hosts);
+      group = config.services.caddy.group;
+      reloadServices = [ "caddy.service" ];
+      # Keep the existing Kanidm backend certificate on its own ACME account.
+      keyType = "ec384";
+      dnsProvider = "gcloud";
+      dnsResolver = "1.1.1.1:53,[2606:4700:4700::1111]:53";
+    };
+  };
 
   services.caddy = {
     enable = true;
-    package = caddy;
-    # DNS-01 needs no inbound HTTP challenge listener. Serve HTTPS only.
     httpPort = null;
     openFirewall = true;
-    acmeCA = "https://acme-v02.api.letsencrypt.org/directory";
-    email = config.security.acme.defaults.email;
+    acmeCA = "https://${caHost}/directory";
     logFormat = "level INFO";
-    globalConfig = ''
-      auto_https disable_redirects
-      cert_issuer acme
-    '';
-    virtualHosts = lib.mapAttrs (
-      host: application:
-      let
-        challengeDomain = "${lib.removeSuffix ".gjuvekar.com" host}.ingress-acme.rpi.sc.gjuvekar.com";
-      in
-      {
-        logFormat = "output stdout";
-        extraConfig = ''
-          tls {
-            protocols tls1.3 tls1.3
-            issuer acme {
-              disable_http_challenge
-              disable_tlsalpn_challenge
-              dns googleclouddns {
-                gcp_project gjuvekar-com-infra
-                gcp_application_default /run/caddy/gcp-credentials.json
+    globalConfig = "auto_https off";
+    virtualHosts = lib.mapAttrs (_: application: {
+      logFormat = "output stdout";
+      extraConfig = ''
+        tls ${cert.directory}/fullchain.pem ${cert.directory}/key.pem {
+          protocols tls1.3 tls1.3
+        }
+      ''
+      + (
+        if application == "kanidm" then
+          ''
+            reverse_proxy https://${config.services.kanidm.server.settings.bindaddress} {
+              header_up Host {http.request.host}
+              transport http {
+                tls_server_name backend.sc.idm.gjuvekar.com
               }
-              dns_challenge_override_domain ${challengeDomain}
-              resolvers 1.1.1.1:53 [2606:4700:4700::1111]:53
             }
-          }
-        ''
-        + (
-          if application == "kanidm" then
-            ''
-              reverse_proxy https://${config.services.kanidm.server.settings.bindaddress} {
-                header_up Host {http.request.host}
-                transport http {
-                  tls_server_name backend.sc.idm.gjuvekar.com
-                }
-              }
-            ''
-          else
-            ''
-              reverse_proxy 127.0.0.1:8123
-            ''
-        );
-      }
-    ) hosts;
+          ''
+        else
+          ''
+            reverse_proxy 127.0.0.1:8123
+          ''
+      );
+    }) hosts;
   };
 
-  systemd.services.caddy = {
-    requires = [ keyService.name ];
-    after = [ keyService.name ];
-    preStart = ''
-      umask 077
-      ${lib.getExe pkgs.jq} -n \
-        --rawfile privateKey "$CREDENTIALS_DIRECTORY/private-key.pem" \
-        --arg email ${lib.escapeShellArg keyService.environment.KEY_NAME} \
-        '{type: "service_account", project_id: "gjuvekar-com-infra",
-          client_email: $email, private_key: $privateKey,
-          token_uri: "https://oauth2.googleapis.com/token"}' \
-        > "$RUNTIME_DIRECTORY/gcp-credentials.json"
-    '';
-    serviceConfig = {
-      LoadCredential = [ "private-key.pem:${keyService.environment.PRIVATE_KEY_PATH}" ];
-      RuntimeDirectory = "caddy";
-      RuntimeDirectoryMode = "0700";
-      StateDirectoryMode = "0700";
-      UMask = "0077";
+  systemd.services = {
+    caddy = {
+      requires = [ "${renewService}.service" ];
+      after = [ "${renewService}.service" ];
+      serviceConfig = {
+        StateDirectoryMode = "0700";
+        UMask = "0077";
+      };
+    };
+
+    ${renewService} = {
+      requires = [ keyService.name ];
+      after = [ keyService.name ];
+      environment = {
+        GCE_PROJECT = "gjuvekar-com-infra";
+        GCE_ZONE_ID = "rpi-sc";
+        GCE_SERVICE_ACCOUNT_FILE = "/run/ingress-acme/gcp-credentials.json";
+      };
+      preStart = ''
+        umask 077
+        ${lib.getExe pkgs.jq} -n \
+          --rawfile privateKey "$CREDENTIALS_DIRECTORY/private-key.pem" \
+          --arg email ${lib.escapeShellArg keyService.environment.KEY_NAME} \
+          '{type: "service_account", project_id: "gjuvekar-com-infra",
+            client_email: $email, private_key: $privateKey,
+            token_uri: "https://oauth2.googleapis.com/token"}' \
+          > "$RUNTIME_DIRECTORY/gcp-credentials.json"
+      '';
+      serviceConfig = {
+        LoadCredential = [ "private-key.pem:${keyService.environment.PRIVATE_KEY_PATH}" ];
+        RuntimeDirectory = "ingress-acme";
+        RuntimeDirectoryMode = "0700";
+      };
     };
   };
 }
