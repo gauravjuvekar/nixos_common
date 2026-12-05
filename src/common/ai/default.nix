@@ -105,6 +105,7 @@ in
             onboarding = false;
             update.version_check = false;
             ui = {
+              prompt_new_tab_name = false;
               status_indicators = "symbols";
               sound.enabled = false;
               toast.delivery = "off";
