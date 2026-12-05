@@ -99,6 +99,13 @@ in
   config =
     {
       "home-manager" = lib.mkIf hostinfo.isLocalGraphical {
+        programs.herdr = {
+          enable = true;
+          mutableSettings = true;
+          settings.update = {
+            version_check = false;
+          };
+        };
         programs.codex = lib.mkIf domain_is_personal {
           enable = true;
           package = codex;

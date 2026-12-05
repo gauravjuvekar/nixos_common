@@ -21,7 +21,7 @@ rec {
       extraPkgs ? [ ],
       ...
     }@args:
-    inputs.jailed-agents.lib.${pkgs.stdenv.hostPlatform.system}.makeJailedCodex (
+    (inputs.jailed-agents.lib.${pkgs.stdenv.hostPlatform.system}.makeJailedCodex (
       {
         pkg = pkgs.writeShellScriptBin "codex" ''
           exec ${pkgs.lib.getExe codex} -s danger-full-access "$@"
@@ -34,7 +34,13 @@ rec {
       // {
         inherit name extraPkgs;
       }
-    );
+    )).overrideAttrs
+      (old: {
+        # Herdr reads the launch environment of the host process outside Bubblewrap.
+        text =
+          assert pkgs.lib.hasInfix "\nexec " old.text;
+          pkgs.lib.replaceString "\nexec " "\nHERDR_AGENT=codex exec " old.text;
+      });
 
   makeRestrictedCodex =
     {
