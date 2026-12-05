@@ -101,10 +101,16 @@ in
       "home-manager" = lib.mkIf hostinfo.isLocalGraphical {
         programs.herdr = {
           enable = true;
-          mutableSettings = true;
-          settings.update = {
-            version_check = false;
+          settings = {
+            onboarding = false;
+            update.version_check = false;
+            ui = {
+              status_indicators = "symbols";
+              sound.enabled = false;
+              toast.delivery = "off";
+            };
           };
+          mutableSettings = false;
         };
         programs.codex = lib.mkIf domain_is_personal {
           enable = true;
