@@ -53,6 +53,17 @@ in
           options = {
             navigate = true;
             side-by-side = true;
+            file-style = "bold bright-yellow";
+            file-decoration-style = "dim normal ol";
+            line-numbers-left-format = "│{nm:>1}│";
+            line-numbers-right-format = "│{np:>1}│";
+            line-numbers-minus-style = "bright-red";
+            line-numbers-plus-style = "bright-green";
+            line-numbers-zero-style = 246;
+            wrap-left-symbol = " ";
+            wrap-max-lines = "unlimited";
+            # Delta rejects zero but rounds this value down to zero internally.
+            wrap-right-percent = "0.01";
           };
         };
 
