@@ -103,6 +103,8 @@ in
           enable = true;
           settings = {
             onboarding = false;
+            session.resume_agents_on_restore = false;
+            experimental.pane_history = true;
             update.version_check = false;
             ui = {
               prompt_new_tab_name = false;
