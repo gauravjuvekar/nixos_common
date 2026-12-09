@@ -165,6 +165,37 @@ in
       };
     };
 
+    # Restart=always does not cover the stop caused by wlan0 disappearing.
+    systemd.services.hostapd.wantedBy = [ "sys-subsystem-net-devices-${wifiInterface}.device" ];
+
+    services.udev.extraRules = ''
+      ACTION=="add", SUBSYSTEM=="devcoredump", TAG+="systemd", ENV{SYSTEMD_WANTS}+="wifi-crash-dump@%k.service"
+    '';
+
+    systemd.services."wifi-crash-dump@" = {
+      description = "Save firmware crash dump for %i";
+      path = [ pkgs.systemd ];
+      serviceConfig = {
+        Type = "oneshot";
+        StateDirectory = "wifi-crash";
+        StateDirectoryMode = "0700";
+        UMask = "0077";
+      };
+      scriptArgs = "/sys/class/devcoredump/%i";
+      script = ''
+        dumpDir=$(mktemp -d "$STATE_DIRECTORY/$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")
+        # The kernel expires device dumps; preserve memory before collecting logs.
+        cat "$1/data" > "$dumpDir/ram.bin.partial"
+        mv "$dumpDir/ram.bin.partial" "$dumpDir/ram.bin"
+        readlink "$1/failing_device" > "$dumpDir/device.txt"
+        uname -a > "$dumpDir/kernel-version.txt"
+        journalctl -b -k --since '-5 minutes' -o short-precise --no-pager > "$dumpDir/kernel.log"
+        journalctl -b -u hostapd -u systemd-networkd --since '-5 minutes' \
+          -o short-precise --no-pager > "$dumpDir/services.log"
+        systemctl cat hostapd > "$dumpDir/hostapd-unit.txt"
+      '';
+    };
+
     systemd.services.gaurav-iot-password = {
       description = "Create the persistent IoT Wi-Fi password";
       before = [ "hostapd.service" ];
