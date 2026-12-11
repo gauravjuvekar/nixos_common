@@ -28,13 +28,13 @@ lib.filter (
     )
     (add-runtime ''
       VEY_RUNTIME="''${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR is required}"
-      if [[ ! -S "$VEY_RUNTIME/jailed-codex-proxy/http.sock" ]]; then
-        echo "Start the shared proxy with: systemctl --user start jailed-codex-proxy.socket" >&2
+      if [[ ! -S "$VEY_RUNTIME/ai-vey-proxy/http.sock" ]]; then
+        echo "Start the shared proxy with: systemctl --user start ai-vey-proxy.socket" >&2
         exit 1
       fi
     '')
     # Expose only the data socket directory, never configuration or control sockets.
-    (ro-bind (noescape ''"$VEY_RUNTIME/jailed-codex-proxy"'') "/run/jailed-codex-proxy")
+    (ro-bind (noescape ''"$VEY_RUNTIME/ai-vey-proxy"'') "/run/ai-vey-proxy")
     (set-env "HTTP_PROXY" "http://127.0.0.1:3128")
     (set-env "HTTPS_PROXY" "http://127.0.0.1:3128")
     (set-env "http_proxy" "http://127.0.0.1:3128")
@@ -45,7 +45,7 @@ lib.filter (
     (set-env "SSL_CERT_FILE" "/etc/ssl/certs/ca-certificates.crt")
     (wrap-entry (entry: ''
       ${lib.getExe pkgs.socat} TCP4-LISTEN:3128,bind=127.0.0.1,reuseaddr,fork \
-        UNIX-CONNECT:/run/jailed-codex-proxy/http.sock 2>/tmp/jailed-codex-proxy-relay.log &
+        UNIX-CONNECT:/run/ai-vey-proxy/http.sock 2>/tmp/ai-vey-proxy-relay.log &
       relay_pid=$!
       ready=false
       for ((attempt = 0; attempt < 100; attempt++)); do
@@ -57,7 +57,7 @@ lib.filter (
         sleep 0.05
       done
       if ! "$ready"; then
-        cat /tmp/jailed-codex-proxy-relay.log >&2
+        cat /tmp/ai-vey-proxy-relay.log >&2
         echo "Jail proxy relay failed to start." >&2
         exit 1
       fi

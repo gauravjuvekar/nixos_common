@@ -21,8 +21,8 @@ def tcp_listeners():
 def serve(config, vey, shell, runtime):
     os.umask(0o077)
     runtime = pathlib.Path(runtime)
-    directory = runtime / "jailed-codex-vey"
-    shared = runtime / "jailed-codex-proxy"
+    directory = runtime / "ai-vey-proxy-control"
+    shared = runtime / "ai-vey-proxy"
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     shared.mkdir(mode=0o700, exist_ok=True)
     listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -65,7 +65,7 @@ def serve(config, vey, shell, runtime):
             env=os.environ | {
                 "NOTIFY_SOCKET": str(directory / "notify.sock"),
                 "LISTEN_FDS": "1",
-                "LISTEN_FDNAMES": "codex",
+                "LISTEN_FDNAMES": "ai",
             },
             pass_fds=(listener.fileno(),),
         )

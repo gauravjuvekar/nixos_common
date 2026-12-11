@@ -23,8 +23,8 @@ let
     ."${moduleContext}";
 
   domain_is_personal = lib.strings.hasSuffix ".gjuvekar.com" hostinfo.domainname;
-  codexPackages = inputs.self.lib;
-  codex = codexPackages.codex pkgs;
+  aiPackages = inputs.self.lib;
+  codex = aiPackages.codex pkgs;
   # jail.nix binds each store output; bubblewrap cannot mount onto a symlink
   # when the regular Codex jail already has /nix mounted.
   agentChromium = pkgs.chromium.overrideAttrs (old: {
@@ -43,9 +43,8 @@ let
     '';
   };
   jailedAgents = inputs.jailed-agents.lib.${pkgs.stdenv.hostPlatform.system};
-  jailedCodexOptions = {
+  jailedAgentOptions = {
     inherit pkgs;
-    codex = config.programs.codex-jail.package;
     enableNix = true;
     nixConfigDir = "/etc/nixos";
     baseJailOptions = [
@@ -73,79 +72,113 @@ let
     extraReadwriteDirs = [ "${config.home.homeDirectory}/.agents/skills" ];
     extraPkgs = lib.optionals config.programs.delta.enableGitIntegration [ pkgs.delta ];
   };
-  restrictedCodex = codexPackages.makeRestrictedCodex jailedCodexOptions;
-  inherit (restrictedCodex) sharedProxy allowedDomains;
+  restrictedCodex = aiPackages.makeRestrictedCodex (
+    jailedAgentOptions
+    // {
+      codex = config.programs.codex-jail.package;
+    }
+  );
+  restrictedAntigravity = aiPackages.makeRestrictedAntigravity (
+    jailedAgentOptions
+    // {
+      antigravity = config.programs.antigravity-cli.package;
+    }
+  );
+  allowedDomains = lib.unique config.programs.ai-vey-proxy.allowedDomains;
+  sharedProxy = import ./vey/service.nix { inherit pkgs allowedDomains; };
   restrictedNetworkTest = pkgs.callPackage ./tests/network.nix {
     inherit jailedAgents sharedProxy allowedDomains;
     networkOptions = restrictedCodex.networkOptions;
     hostname = hostinfo.fqdn;
     configDirs =
-      jailedCodexOptions.extraReadonlyDirs
-      ++ jailedCodexOptions.extraReadwriteDirs
-      ++ [ jailedCodexOptions.nixConfigDir ];
+      jailedAgentOptions.extraReadonlyDirs
+      ++ jailedAgentOptions.extraReadwriteDirs
+      ++ [ jailedAgentOptions.nixConfigDir ];
   };
   jailedCodexRestricted = restrictedCodex.overrideAttrs (old: {
     doCheck = true;
     checkPhase = old.checkPhase + ''
-      ${lib.getExe restrictedNetworkTest} "$target"
+      ${lib.getExe restrictedNetworkTest} "$target" ${lib.getExe restrictedAntigravity}
     '';
   });
 in
 {
   imports = lib.optionals (moduleContext == "home-manager") [
     inputs.self.homeManagerModules.codex-jail
+    inputs.self.homeManagerModules.antigravity-jail
   ];
 
   config =
     {
-      "home-manager" = lib.mkIf hostinfo.isLocalGraphical {
-        programs.herdr = {
-          enable = true;
-          settings = {
-            onboarding = false;
-            session.resume_agents_on_restore = false;
-            experimental.pane_history = true;
-            update.version_check = false;
-            ui = {
-              prompt_new_tab_name = false;
-              status_indicators = "symbols";
-              sound.enabled = false;
-              toast.delivery = "off";
+      "home-manager" = lib.mkMerge [
+        (lib.mkIf (hostinfo.isLocalGraphical && domain_is_personal) {
+          programs.antigravity-cli = {
+            enable = true;
+            mutableSettings = true;
+          };
+          programs.antigravity-jail = {
+            enable = true;
+            package = config.programs.antigravity-cli.package;
+            jailedPackage = aiPackages.makeJailedAntigravity (
+              jailedAgentOptions
+              // {
+                antigravity = config.programs.antigravity-cli.package;
+                extraPkgs = jailedAgentOptions.extraPkgs ++ [ agentBrowser ];
+              }
+            );
+            restrictedPackage = restrictedAntigravity;
+          };
+        })
+        (lib.mkIf hostinfo.isLocalGraphical {
+          programs.herdr = {
+            enable = true;
+            settings = {
+              onboarding = false;
+              session.resume_agents_on_restore = false;
+              experimental.pane_history = true;
+              update.version_check = false;
+              ui = {
+                prompt_new_tab_name = false;
+                status_indicators = "symbols";
+                sound.enabled = false;
+                toast.delivery = "off";
+              };
+            };
+            mutableSettings = false;
+          };
+          programs.codex = lib.mkIf domain_is_personal {
+            enable = true;
+            package = codex;
+            mutableSettings = true;
+            settings.tui = {
+              copy_on_select = "never";
+              terminal_title = [ "project" ];
             };
           };
-          mutableSettings = false;
-        };
-        programs.codex = lib.mkIf domain_is_personal {
-          enable = true;
-          package = codex;
-          mutableSettings = true;
-          settings.tui = {
-            copy_on_select = "never";
-            terminal_title = [ "project" ];
+          programs.mr.settings.".agents/skills" = {
+            checkout = "git clone git@github.com:gauravjuvekar/agent-skills.git skills";
           };
-        };
-        programs.mr.settings.".agents/skills" = {
-          checkout = "git clone git@github.com:gauravjuvekar/agent-skills.git skills";
-        };
-        programs.codex-jail = lib.mkIf domain_is_personal {
-          enable = true;
-          package = codex;
-          jailedPackage = codexPackages.makeJailedCodex (
-            jailedCodexOptions
-            // {
-              extraPkgs = jailedCodexOptions.extraPkgs ++ [ agentBrowser ];
-            }
-          );
-          restrictedPackage = jailedCodexRestricted;
-        };
-        home.packages = [
-          pkgs.skills
-        ]
-        ++ lib.optionals domain_is_personal [
-          agentBrowser
-          (pkgs.t3code.override { inherit codex; })
-        ];
-      };
+          programs.codex-jail = lib.mkIf domain_is_personal {
+            enable = true;
+            package = codex;
+            jailedPackage = aiPackages.makeJailedCodex (
+              jailedAgentOptions
+              // {
+                codex = config.programs.codex-jail.package;
+                extraPkgs = jailedAgentOptions.extraPkgs ++ [ agentBrowser ];
+              }
+            );
+            restrictedPackage = jailedCodexRestricted;
+          };
+          home.packages = [
+            pkgs.skills
+          ]
+          ++ lib.optionals domain_is_personal [
+            agentBrowser
+            (pkgs.t3code.override { inherit codex; })
+          ];
+        })
+      ];
 
       "nixos-system" = { };
     }

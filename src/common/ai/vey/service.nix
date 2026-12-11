@@ -7,7 +7,7 @@ let
   inherit (pkgs) lib;
   domains = lib.partition (lib.hasPrefix "*.") allowedDomains;
   vey = pkgs.callPackage ./package.nix { };
-  configFile = pkgs.writeText "jailed-codex-vey.json" (
+  configFile = pkgs.writeText "ai-vey-proxy.json" (
     assert lib.assertMsg (lib.all (
       domain: domain != "*." && !(lib.hasInfix "*" (lib.removePrefix "*." domain))
     ) allowedDomains) "allowedDomains supports wildcards only as a leading *. before a domain";
@@ -18,14 +18,14 @@ let
         {
           name = "session";
           anonymous_user = {
-            name = "codex";
+            name = "ai";
             proxy_request_filter.permit = [ "HttpConnect" ];
           };
         }
       ];
       server = [
         {
-          name = "codex";
+          name = "ai";
           type = "http_proxy";
           escaper = "public";
           user_group = "session";
@@ -91,28 +91,28 @@ let
 in
 {
   inherit vey configFile;
-  sockets.jailed-codex-proxy = {
-    Unit.Description = "Shared restricted Codex proxy socket";
+  sockets.ai-vey-proxy = {
+    Unit.Description = "Shared restricted AI proxy socket";
     Socket = {
-      ListenStream = "%t/jailed-codex-proxy/http.sock";
+      ListenStream = "%t/ai-vey-proxy/http.sock";
       SocketMode = "0600";
       DirectoryMode = "0700";
       RemoveOnStop = true;
-      FileDescriptorName = "codex";
+      FileDescriptorName = "ai";
     };
     Install.WantedBy = [ "sockets.target" ];
   };
   services = {
-    jailed-codex-proxy = {
+    ai-vey-proxy = {
       Unit = {
-        Description = "Shared socket-activated VEY proxy for restricted Codex jails";
-        Requires = [ "jailed-codex-proxy.socket" ];
-        After = [ "jailed-codex-proxy.socket" ];
+        Description = "Shared socket-activated VEY proxy for restricted AI jails";
+        Requires = [ "ai-vey-proxy.socket" ];
+        After = [ "ai-vey-proxy.socket" ];
       };
       Service = {
         Type = "notify";
-        ExecStart = "${lib.getExe vey} -c ${configFile} -C %t/jailed-codex-vey";
-        RuntimeDirectory = "jailed-codex-vey";
+        ExecStart = "${lib.getExe vey} -c ${configFile} -C %t/ai-vey-proxy-control";
+        RuntimeDirectory = "ai-vey-proxy-control";
         RuntimeDirectoryMode = "0700";
         TimeoutStartSec = 10;
         Restart = "on-failure";

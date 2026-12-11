@@ -13,6 +13,64 @@ in
 rec {
   codex = defaultCodex;
 
+  makeJailedAntigravity =
+    {
+      pkgs,
+      antigravity ? pkgs.antigravity-cli,
+      name ? "agy-jailed",
+      ...
+    }@args:
+    inputs.jailed-agents.lib.${pkgs.stdenv.hostPlatform.system}.makeJailedAgent (
+      {
+        inherit name;
+        configPaths = [ "~/.gemini" ];
+        pkg = pkgs.writeShellScriptBin "agy" ''
+          exec ${pkgs.lib.getExe antigravity} --settings '{"enableTerminalSandbox":false}' "$@"
+        '';
+      }
+      // builtins.removeAttrs args [
+        "pkgs"
+        "antigravity"
+      ]
+    );
+
+  makeRestrictedAntigravity =
+    {
+      pkgs,
+      name ? "agy-restricted",
+      allowedDomains ? [
+        "antigravity.google"
+        "accounts.google.com"
+        "oauth2.googleapis.com"
+        "www.googleapis.com"
+        "cloudcode-pa.googleapis.com"
+        "daily-cloudcode-pa.googleapis.com"
+        "generativelanguage.googleapis.com"
+      ],
+      ...
+    }@args:
+    let
+      jailedAgents = inputs.jailed-agents.lib.${pkgs.stdenv.hostPlatform.system};
+      networkOptions = {
+        inherit pkgs jailedAgents;
+        baseJailOptions = args.baseJailOptions or jailedAgents.commonJailOptions;
+      };
+      sharedProxy = import ./vey/service.nix { inherit pkgs allowedDomains; };
+    in
+    (makeJailedAntigravity (
+      builtins.removeAttrs args [ "allowedDomains" ]
+      // {
+        inherit pkgs name;
+        enableNix = false;
+        baseJailOptions = import ./restricted-network.nix networkOptions;
+      }
+    )).overrideAttrs
+      (old: {
+        passthru = (old.passthru or { }) // {
+          inherit allowedDomains networkOptions sharedProxy;
+        };
+      });
+
   makeJailedCodex =
     {
       pkgs,

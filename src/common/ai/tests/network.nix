@@ -41,7 +41,7 @@ let
     "child.private.test"
   ];
   unitFormat = pkgs.formats.ini { listsAsDuplicateKeys = true; };
-  unitFiles = pkgs.linkFarm "jailed-codex-proxy-units" (
+  unitFiles = pkgs.linkFarm "ai-vey-proxy-units" (
     lib.mapAttrsToList (name: unit: {
       name = "${name}.service";
       path = unitFormat.generate "${name}.service" unit;
@@ -135,7 +135,7 @@ let
     [[ "$status" == 405 ]]
     ${lib.getExe directProbe} blocked
     [[ ! -e /nix/var/nix/daemon-socket/socket ]]
-    [[ $(ls -A /run/jailed-codex-proxy) == http.sock ]]
+    [[ $(ls -A /run/ai-vey-proxy) == http.sock ]]
     printf 'Jailed HTTPS allow-list, hostname, ports, anonymous CONNECT, IPv4/IPv6/UDP isolation: passed.\n'
   '';
   privateProbe = makeProbe "vey-private-network-probe" ''
@@ -176,7 +176,7 @@ let
       ip link set lo up
       ip address add 192.0.2.1/32 dev lo
       ip -6 address add 2001:db8::1/128 dev lo nodad
-      mkdir -p "$HOME/.codex" /tmp/private ${lib.escapeShellArgs configDirs}
+      mkdir -p "$HOME/.codex" "$HOME/.gemini" /tmp/private ${lib.escapeShellArgs configDirs}
       openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
         -keyout /tmp/private/key.pem -out /tmp/private/ca.pem -subj /CN=vey-fixture \
         -addext ${
@@ -237,13 +237,13 @@ let
           ${pkgs.runtimeShell} "$XDG_RUNTIME_DIR" >/tmp/private/proxy.log 2>&1 &
         proxy_pid=$!
         for ((attempt = 0; attempt < 100; attempt++)); do
-          [[ ! -e "$XDG_RUNTIME_DIR/jailed-codex-vey/ready" ]] || break
+          [[ ! -e "$XDG_RUNTIME_DIR/ai-vey-proxy-control/ready" ]] || break
           kill -0 "$proxy_pid" || { cat /tmp/private/proxy.log >&2; return 1; }
           sleep 0.05
         done
-        [[ -e "$XDG_RUNTIME_DIR/jailed-codex-vey/ready" ]]
+        [[ -e "$XDG_RUNTIME_DIR/ai-vey-proxy-control/ready" ]]
         # A listening socket alone must not have started the shared backend.
-        [[ ! -e "$XDG_RUNTIME_DIR/jailed-codex-vey/activated" ]]
+        [[ ! -e "$XDG_RUNTIME_DIR/ai-vey-proxy-control/activated" ]]
       }
       start_proxy ${sharedProxy.configFile}
       # Concurrent jails must both use this one lazily activated backend.
@@ -255,22 +255,26 @@ let
       wait "$first_pid" || result=1
       wait "$second_pid" || result=1
       if [[ $result != 0 ]]; then cat /tmp/private/proxy.log >&2; exit 1; fi
-      [[ -e "$XDG_RUNTIME_DIR/jailed-codex-vey/activated" ]]
+      [[ -e "$XDG_RUNTIME_DIR/ai-vey-proxy-control/activated" ]]
       kill -0 "$proxy_pid"
       # Exercise the actual package with the same shared socket.
-      "$1" --version
-      env -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE "$1" --version
-      env -u XDG_SESSION_TYPE WAYLAND_DISPLAY= "$1" --version
+      for target in "$@"; do
+        "$target" --version
+        env -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE "$target" --version
+        env -u XDG_SESSION_TYPE WAYLAND_DISPLAY= "$target" --version
+      done
       kill "$proxy_pid"
       wait "$proxy_pid"
       proxy_pid=
-      [[ ! -S "$XDG_RUNTIME_DIR/jailed-codex-proxy/http.sock" ]]
-      if "$1" --version >/tmp/private/missing-proxy.log 2>&1; then
-        echo "Package started without the shared proxy socket" >&2
-        exit 1
-      fi
-      [[ $(cat /tmp/private/missing-proxy.log) == *'systemctl --user start jailed-codex-proxy.socket'* ]]
-      rm "$XDG_RUNTIME_DIR/jailed-codex-vey/activated"
+      [[ ! -S "$XDG_RUNTIME_DIR/ai-vey-proxy/http.sock" ]]
+      for target in "$@"; do
+        if "$target" --version >/tmp/private/missing-proxy.log 2>&1; then
+          echo "Package started without the shared proxy socket: $target" >&2
+          exit 1
+        fi
+        [[ $(cat /tmp/private/missing-proxy.log) == *'systemctl --user start ai-vey-proxy.socket'* ]]
+      done
+      rm "$XDG_RUNTIME_DIR/ai-vey-proxy-control/activated"
       # Restart the same fixture with private.test allowed to isolate the IP filter.
       start_proxy ${privateProxy.configFile}
       ${lib.getExe privateProbe} || { cat /tmp/private/proxy.log >&2; exit 1; }
@@ -278,7 +282,7 @@ let
       kill "$proxy_pid"
       wait "$proxy_pid"
       proxy_pid=
-      rm -f "$XDG_RUNTIME_DIR/jailed-codex-vey/activated"
+      rm -f "$XDG_RUNTIME_DIR/ai-vey-proxy-control/activated"
       start_proxy ${wildcardProxy.configFile}
       ${lib.getExe wildcardProbe} || { cat /tmp/private/proxy.log >&2; exit 1; }
       printf 'Unix permissions, socket activation, no TCP listener, concurrent sessions and package startup: passed.\n'

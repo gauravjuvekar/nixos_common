@@ -67,6 +67,10 @@
       homeManagerModules.codex-jail = import ./src/common/ai/home-module.nix {
         codexPackages = self.lib;
       };
+      homeManagerModules.antigravity-jail = import ./src/common/ai/antigravity-home-module.nix {
+        aiPackages = self.lib;
+      };
+      homeManagerModules.ai-vey-proxy = import ./src/common/ai/proxy-home-module.nix;
 
       agenix-rekey = inputs.agenix-rekey.configure {
         userFlake = self;
@@ -244,6 +248,8 @@
         packages = pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
           codex-jailed = self.lib.makeJailedCodex { inherit pkgs; };
           codex-restricted = self.lib.makeRestrictedCodex { inherit pkgs; };
+          agy-jailed = self.lib.makeJailedAntigravity { inherit pkgs; };
+          agy-restricted = self.lib.makeRestrictedAntigravity { inherit pkgs; };
         };
 
         devShells.deploy = import ./deploy/shell.nix { inherit pkgs; };

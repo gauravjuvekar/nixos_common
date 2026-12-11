@@ -9,6 +9,8 @@ let
   cfg = config.programs.codex-jail;
 in
 {
+  imports = [ ./proxy-home-module.nix ];
+
   options.programs.codex-jail = {
     enable = lib.mkEnableOption "Bubblewrap-isolated Codex wrappers: codex-jailed with host networking and codex-restricted with proxy-only networking";
 
@@ -22,12 +24,13 @@ in
       type = lib.types.listOf lib.types.str;
       default = (codexPackages.makeRestrictedCodex { inherit pkgs; }).allowedDomains;
       description = ''
-        Hostnames permitted through codex-restricted's shared proxy on HTTPS
+        Hostnames contributed to the shared AI proxy on HTTPS
         port 443. Plain names match exactly; *.example.com matches subdomains
         at any depth but not example.com itself, which must be listed separately.
         Other wildcard forms are rejected. Other destinations, ports, and destinations resolving
         to private or local IP addresses are blocked. This list does not
-        restrict codex-jailed's host network access.
+        restrict codex-jailed's host network access. Other enabled AI jails
+        contribute additional destinations to this shared policy.
       '';
     };
 
@@ -75,8 +78,8 @@ in
         permitted. Nix daemon access is disabled to prevent network access
         through the host daemon. Hosted web search and apps are also disabled
         because they run outside the jail's network restrictions.
-        Overriding this package also overrides its domain policy and jail
-        packages.
+        Overriding this package also overrides its contributed domains and
+        jail packages.
       '';
     };
   };
@@ -86,8 +89,9 @@ in
       cfg.jailedPackage
       cfg.restrictedPackage
     ];
-    systemd.user = {
-      inherit (cfg.restrictedPackage.sharedProxy) sockets services;
+    programs.ai-vey-proxy = {
+      enable = true;
+      allowedDomains = cfg.restrictedPackage.allowedDomains;
     };
   };
 }
