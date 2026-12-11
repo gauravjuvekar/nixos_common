@@ -31,7 +31,7 @@ in
         antigravity = cfg.package;
         inherit (cfg) extraPkgs;
       };
-      description = "The agy-jailed package, with access to the working directory, writable ~/.gemini, packaged tools, and host networking.";
+      description = "The agy-jailed package, with access to the working directory, writable ~/.gemini and ~/.config/antigravity, packaged tools, and host networking.";
     };
     restrictedPackage = lib.mkOption {
       type = lib.types.package;

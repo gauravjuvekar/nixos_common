@@ -33,6 +33,17 @@ let
       cp -rL "$TMPDIR/chromium-sandbox-link" "$sandbox"
     '';
   });
+  # Keep OAuth tokens in ~/.gemini so host agy and Bubblewrap jails share credentials without exposing D-Bus.
+  antigravityCli = pkgs.symlinkJoin {
+    name = "antigravity-cli-file-token-storage";
+    paths = [ pkgs.antigravity-cli ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      wrapProgram "$out/bin/agy" \
+        --set-default AGY_CLI_FORCE_FILE_TOKEN_STORAGE true
+    '';
+    meta = pkgs.antigravity-cli.meta;
+  };
   agentBrowser = pkgs.symlinkJoin {
     name = "agent-browser-with-chromium";
     paths = [ pkgs.agent-browser ];
@@ -114,6 +125,7 @@ in
         (lib.mkIf (hostinfo.isLocalGraphical && domain_is_personal) {
           programs.antigravity-cli = {
             enable = true;
+            package = antigravityCli;
             mutableSettings = true;
           };
           programs.antigravity-jail = {

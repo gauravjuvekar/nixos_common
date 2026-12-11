@@ -23,7 +23,10 @@ rec {
     inputs.jailed-agents.lib.${pkgs.stdenv.hostPlatform.system}.makeJailedAgent (
       {
         inherit name;
-        configPaths = [ "~/.gemini" ];
+        configPaths = [
+          "~/.gemini"
+          "~/.config/antigravity"
+        ];
         pkg = pkgs.writeShellScriptBin "agy" ''
           exec ${pkgs.lib.getExe antigravity} --settings '{"enableTerminalSandbox":false}' "$@"
         '';

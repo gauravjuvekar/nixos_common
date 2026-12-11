@@ -176,7 +176,7 @@ let
       ip link set lo up
       ip address add 192.0.2.1/32 dev lo
       ip -6 address add 2001:db8::1/128 dev lo nodad
-      mkdir -p "$HOME/.codex" "$HOME/.gemini" /tmp/private ${lib.escapeShellArgs configDirs}
+      mkdir -p "$HOME/.codex" "$HOME/.gemini" "$HOME/.config/antigravity" /tmp/private ${lib.escapeShellArgs configDirs}
       openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
         -keyout /tmp/private/key.pem -out /tmp/private/ca.pem -subj /CN=vey-fixture \
         -addext ${
