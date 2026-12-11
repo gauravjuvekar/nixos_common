@@ -83,33 +83,38 @@ let
     extraReadwriteDirs = [ "${config.home.homeDirectory}/.agents/skills" ];
     extraPkgs = lib.optionals config.programs.delta.enableGitIntegration [ pkgs.delta ];
   };
-  restrictedCodex = aiPackages.makeRestrictedCodex (
-    jailedAgentOptions
-    // {
-      codex = config.programs.codex-jail.package;
-    }
-  );
-  restrictedAntigravity = aiPackages.makeRestrictedAntigravity (
-    jailedAgentOptions
-    // {
-      antigravity = config.programs.antigravity-cli.package;
-    }
-  );
+  makeAgentPackages = agent: package: {
+    jailed = agent.makeJailed (
+      jailedAgentOptions
+      // {
+        inherit package;
+        extraPkgs = jailedAgentOptions.extraPkgs ++ [ agentBrowser ];
+      }
+    );
+    restricted = agent.makeRestricted (
+      jailedAgentOptions
+      // {
+        inherit package;
+      }
+    );
+  };
+  codexJails = makeAgentPackages aiPackages.agents.codex config.programs.codex-jail.package;
+  antigravityJails = makeAgentPackages aiPackages.agents.agy config.programs.antigravity-cli.package;
   allowedDomains = lib.unique config.programs.ai-vey-proxy.allowedDomains;
   sharedProxy = import ./vey/service.nix { inherit pkgs allowedDomains; };
   restrictedNetworkTest = pkgs.callPackage ./tests/network.nix {
     inherit jailedAgents sharedProxy allowedDomains;
-    networkOptions = restrictedCodex.networkOptions;
+    networkOptions = codexJails.restricted.networkOptions;
     hostname = hostinfo.fqdn;
     configDirs =
       jailedAgentOptions.extraReadonlyDirs
       ++ jailedAgentOptions.extraReadwriteDirs
       ++ [ jailedAgentOptions.nixConfigDir ];
   };
-  jailedCodexRestricted = restrictedCodex.overrideAttrs (old: {
+  jailedCodexRestricted = codexJails.restricted.overrideAttrs (old: {
     doCheck = true;
     checkPhase = old.checkPhase + ''
-      ${lib.getExe restrictedNetworkTest} "$target" ${lib.getExe restrictedAntigravity}
+      ${lib.getExe restrictedNetworkTest} "$target" ${lib.getExe antigravityJails.restricted}
     '';
   });
 in
@@ -131,14 +136,8 @@ in
           programs.antigravity-jail = {
             enable = true;
             package = config.programs.antigravity-cli.package;
-            jailedPackage = aiPackages.makeJailedAntigravity (
-              jailedAgentOptions
-              // {
-                antigravity = config.programs.antigravity-cli.package;
-                extraPkgs = jailedAgentOptions.extraPkgs ++ [ agentBrowser ];
-              }
-            );
-            restrictedPackage = restrictedAntigravity;
+            jailedPackage = antigravityJails.jailed;
+            restrictedPackage = antigravityJails.restricted;
           };
         })
         (lib.mkIf hostinfo.isLocalGraphical {
@@ -173,13 +172,7 @@ in
           programs.codex-jail = lib.mkIf domain_is_personal {
             enable = true;
             package = codex;
-            jailedPackage = aiPackages.makeJailedCodex (
-              jailedAgentOptions
-              // {
-                codex = config.programs.codex-jail.package;
-                extraPkgs = jailedAgentOptions.extraPkgs ++ [ agentBrowser ];
-              }
-            );
+            jailedPackage = codexJails.jailed;
             restrictedPackage = jailedCodexRestricted;
           };
           home.packages = [

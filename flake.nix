@@ -64,13 +64,13 @@
     in
     {
       lib = import ./src/common/ai/packages.nix { inherit inputs; };
-      homeManagerModules.codex-jail = import ./src/common/ai/home-module.nix {
-        codexPackages = self.lib;
-      };
-      homeManagerModules.antigravity-jail = import ./src/common/ai/antigravity-home-module.nix {
-        aiPackages = self.lib;
-      };
-      homeManagerModules.ai-vey-proxy = import ./src/common/ai/proxy-home-module.nix;
+      homeManagerModules =
+        inputs.nixpkgs.lib.concatMapAttrs (_: agent: {
+          ${agent.moduleName} = import ./src/common/ai/home-module.nix agent;
+        }) self.lib.agents
+        // {
+          ai-vey-proxy = import ./src/common/ai/proxy-home-module.nix;
+        };
 
       agenix-rekey = inputs.agenix-rekey.configure {
         userFlake = self;
@@ -245,12 +245,12 @@
         };
       in
       {
-        packages = pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
-          codex-jailed = self.lib.makeJailedCodex { inherit pkgs; };
-          codex-restricted = self.lib.makeRestrictedCodex { inherit pkgs; };
-          agy-jailed = self.lib.makeJailedAntigravity { inherit pkgs; };
-          agy-restricted = self.lib.makeRestrictedAntigravity { inherit pkgs; };
-        };
+        packages = pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux (
+          pkgs.lib.concatMapAttrs (_: agent: {
+            "${agent.bin}-jailed" = agent.makeJailed { inherit pkgs; };
+            "${agent.bin}-restricted" = agent.makeRestricted { inherit pkgs; };
+          }) self.lib.agents
+        );
 
         devShells.deploy = import ./deploy/shell.nix { inherit pkgs; };
         devShells.yubikey-provision = import ./scripts/yubikey-provision/shell.nix { inherit pkgs; };

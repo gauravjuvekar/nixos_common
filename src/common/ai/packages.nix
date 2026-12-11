@@ -9,39 +9,155 @@ let
       };
     in
     masterPkgs.codex;
-in
-rec {
-  codex = defaultCodex;
 
-  makeJailedAntigravity =
+  makeJailedAgentVariants =
     {
-      pkgs,
-      antigravity ? pkgs.antigravity-cli,
-      name ? "agy-jailed",
-      ...
-    }@args:
-    inputs.jailed-agents.lib.${pkgs.stdenv.hostPlatform.system}.makeJailedAgent (
-      {
-        inherit name;
-        configPaths = [
-          "~/.gemini"
-          "~/.config/antigravity"
-        ];
-        pkg = pkgs.writeShellScriptBin "agy" ''
-          exec ${pkgs.lib.getExe antigravity} --settings '{"enableTerminalSandbox":false}' "$@"
+      bin,
+      displayName,
+      moduleName,
+      defaultPackage,
+      configPaths,
+      allowedDomains,
+      jailedArgs ? [ ],
+      restrictedArgs ? [ ],
+      hostEnv ? { },
+      restrictedDescriptionNote ? "",
+    }:
+    let
+      defaultAllowedDomains = allowedDomains;
+
+      wrapBin =
+        pkgs: package: extraArgs:
+        pkgs.writeShellScriptBin bin ''
+          exec ${pkgs.lib.escapeShellArgs ([ (pkgs.lib.getExe package) ] ++ extraArgs)} "$@"
         '';
-      }
-      // builtins.removeAttrs args [
-        "pkgs"
-        "antigravity"
-      ]
-    );
 
-  makeRestrictedAntigravity =
+      addHostEnv =
+        pkgs: drv:
+        if hostEnv == { } then
+          drv
+        else
+          let
+            envPrefix = pkgs.lib.concatStringsSep " " (
+              pkgs.lib.mapAttrsToList (k: v: "${k}=${pkgs.lib.escapeShellArg v}") hostEnv
+            );
+          in
+          drv.overrideAttrs (old: {
+            # Herdr reads the launch environment of the host process outside Bubblewrap.
+            text =
+              assert pkgs.lib.hasInfix "\nexec " old.text;
+              pkgs.lib.replaceString "\nexec " "\n${envPrefix} exec " old.text;
+          });
+
+      makeJailed =
+        {
+          pkgs,
+          package ? defaultPackage pkgs,
+          name ? "${bin}-jailed",
+          ...
+        }@args:
+        addHostEnv pkgs (
+          inputs.jailed-agents.lib.${pkgs.stdenv.hostPlatform.system}.makeJailedAgent (
+            {
+              inherit name configPaths;
+              pkg = wrapBin pkgs package jailedArgs;
+            }
+            // builtins.removeAttrs args [
+              "pkgs"
+              "package"
+            ]
+          )
+        );
+
+      makeRestricted =
+        {
+          pkgs,
+          package ? defaultPackage pkgs,
+          name ? "${bin}-restricted",
+          allowedDomains ? defaultAllowedDomains,
+          ...
+        }@args:
+        let
+          jailedAgents = inputs.jailed-agents.lib.${pkgs.stdenv.hostPlatform.system};
+          networkOptions = {
+            inherit pkgs jailedAgents;
+            baseJailOptions = args.baseJailOptions or jailedAgents.commonJailOptions;
+          };
+          sharedProxy = import ./vey/service.nix { inherit pkgs allowedDomains; };
+        in
+        (makeJailed (
+          builtins.removeAttrs args [ "allowedDomains" ]
+          // {
+            inherit pkgs name;
+            pkg = wrapBin pkgs (args.pkg or package) (jailedArgs ++ restrictedArgs);
+            # The host daemon can fetch over the network even from an isolated jail.
+            enableNix = false;
+            baseJailOptions = import ./restricted-network.nix networkOptions;
+          }
+        )).overrideAttrs
+          (old: {
+            passthru = (old.passthru or { }) // {
+              inherit allowedDomains networkOptions sharedProxy;
+            };
+          });
+    in
     {
-      pkgs,
-      name ? "agy-restricted",
-      allowedDomains ? [
+      inherit
+        bin
+        displayName
+        moduleName
+        defaultPackage
+        configPaths
+        restrictedDescriptionNote
+        makeJailed
+        makeRestricted
+        ;
+      allowedDomains = defaultAllowedDomains;
+    };
+
+  agentSpecs = {
+    codex = {
+      bin = "codex";
+      displayName = "Codex";
+      moduleName = "codex-jail";
+      defaultPackage = defaultCodex;
+      configPaths = [ "~/.codex" ];
+      jailedArgs = [
+        "-s"
+        "danger-full-access"
+      ];
+      # Hosted web search and apps run beyond the jail's network restrictions.
+      restrictedArgs = [
+        "-c"
+        ''web_search="disabled"''
+        "-c"
+        "features.apps=false"
+      ];
+      hostEnv = {
+        HERDR_AGENT = "codex";
+      };
+      allowedDomains = [
+        "api.openai.com"
+        "chatgpt.com"
+        "auth.openai.com"
+      ];
+      restrictedDescriptionNote = "Hosted web search and apps are also disabled because they run outside the jail's network restrictions.";
+    };
+
+    agy = {
+      bin = "agy";
+      displayName = "Antigravity";
+      moduleName = "antigravity-jail";
+      defaultPackage = pkgs: pkgs.antigravity-cli;
+      configPaths = [
+        "~/.gemini"
+        "~/.config/antigravity"
+      ];
+      jailedArgs = [
+        "--settings"
+        ''{"enableTerminalSandbox":false}''
+      ];
+      allowedDomains = [
         "antigravity.google"
         "accounts.google.com"
         "oauth2.googleapis.com"
@@ -49,99 +165,21 @@ rec {
         "cloudcode-pa.googleapis.com"
         "daily-cloudcode-pa.googleapis.com"
         "generativelanguage.googleapis.com"
-      ],
-      ...
-    }@args:
-    let
-      jailedAgents = inputs.jailed-agents.lib.${pkgs.stdenv.hostPlatform.system};
-      networkOptions = {
-        inherit pkgs jailedAgents;
-        baseJailOptions = args.baseJailOptions or jailedAgents.commonJailOptions;
-      };
-      sharedProxy = import ./vey/service.nix { inherit pkgs allowedDomains; };
-    in
-    (makeJailedAntigravity (
-      builtins.removeAttrs args [ "allowedDomains" ]
-      // {
-        inherit pkgs name;
-        enableNix = false;
-        baseJailOptions = import ./restricted-network.nix networkOptions;
-      }
-    )).overrideAttrs
-      (old: {
-        passthru = (old.passthru or { }) // {
-          inherit allowedDomains networkOptions sharedProxy;
-        };
-      });
+      ];
+    };
+  };
 
-  makeJailedCodex =
-    {
-      pkgs,
-      codex ? defaultCodex pkgs,
-      name ? "codex-jailed",
-      extraPkgs ? [ ],
-      ...
-    }@args:
-    (inputs.jailed-agents.lib.${pkgs.stdenv.hostPlatform.system}.makeJailedCodex (
-      {
-        pkg = pkgs.writeShellScriptBin "codex" ''
-          exec ${pkgs.lib.getExe codex} -s danger-full-access "$@"
-        '';
-      }
-      // builtins.removeAttrs args [
-        "pkgs"
-        "codex"
-      ]
-      // {
-        inherit name extraPkgs;
-      }
-    )).overrideAttrs
-      (old: {
-        # Herdr reads the launch environment of the host process outside Bubblewrap.
-        text =
-          assert pkgs.lib.hasInfix "\nexec " old.text;
-          pkgs.lib.replaceString "\nexec " "\nHERDR_AGENT=codex exec " old.text;
-      });
-
-  makeRestrictedCodex =
-    {
-      pkgs,
-      codex ? defaultCodex pkgs,
-      name ? "codex-restricted",
-      allowedDomains ? [
-        "api.openai.com"
-        "chatgpt.com"
-        "auth.openai.com"
-      ],
-      ...
-    }@args:
-    let
-      jailedAgents = inputs.jailed-agents.lib.${pkgs.stdenv.hostPlatform.system};
-      networkOptions = {
-        inherit pkgs jailedAgents;
-        baseJailOptions = args.baseJailOptions or jailedAgents.commonJailOptions;
-      };
-      sharedProxy = import ./vey/service.nix {
-        inherit pkgs allowedDomains;
-      };
-      pkg = args.pkg or codex;
-    in
-    (makeJailedCodex (
-      builtins.removeAttrs args [ "allowedDomains" ]
-      // {
-        inherit pkgs name;
-        # Hosted web search and apps run beyond the jail's network restrictions.
-        pkg = pkgs.writeShellScriptBin "codex" ''
-          exec ${pkgs.lib.getExe pkg} -s danger-full-access -c 'web_search="disabled"' -c 'features.apps=false' "$@"
-        '';
-        # The host daemon can fetch over the network even from an isolated jail.
-        enableNix = false;
-        baseJailOptions = import ./restricted-network.nix networkOptions;
-      }
-    )).overrideAttrs
-      (old: {
-        passthru = (old.passthru or { }) // {
-          inherit allowedDomains networkOptions sharedProxy;
-        };
-      });
+  agents = builtins.mapAttrs (_: makeJailedAgentVariants) agentSpecs;
+in
+{
+  codex = defaultCodex;
+  inherit
+    makeJailedAgentVariants
+    agentSpecs
+    agents
+    ;
+  makeJailedCodex = agents.codex.makeJailed;
+  makeRestrictedCodex = agents.codex.makeRestricted;
+  makeJailedAntigravity = agents.agy.makeJailed;
+  makeRestrictedAntigravity = agents.agy.makeRestricted;
 }
