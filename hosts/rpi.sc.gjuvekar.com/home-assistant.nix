@@ -9,6 +9,18 @@ let
   defaultComponents = options.services.home-assistant.extraComponents.default;
 in
 {
+  age.secrets.home-assistant-secrets = {
+    rekeyFile = ../../keys/secrets/home-assistant-secrets.age;
+    owner = "hass";
+    group = "hass";
+    mode = "0400";
+  };
+
+  # Symlink after users creates configDir; age.secrets.*.path can create it as root.
+  systemd.tmpfiles.rules = [
+    "L+ ${config.services.home-assistant.configDir}/secrets.yaml - - - - ${config.age.secrets.home-assistant-secrets.path}"
+  ];
+
   services.home-assistant = {
     enable = true;
     customComponents = [ pkgs.home-assistant-custom-components.auth_oidc ];
@@ -16,7 +28,11 @@ in
       defaultComponents ++ lib.optional (!(lib.elem "matter" defaultComponents)) "matter";
     config = {
       default_config = { };
-      homeassistant.external_url = "https://sc.hass.gjuvekar.com";
+      homeassistant = {
+        external_url = "https://sc.hass.gjuvekar.com";
+        latitude = "!secret latitude";
+        longitude = "!secret longitude";
+      };
       auth_oidc = {
         client_id = "homeassistant";
         discovery_url = "https://idm.gjuvekar.com/oauth2/openid/homeassistant/.well-known/openid-configuration";
