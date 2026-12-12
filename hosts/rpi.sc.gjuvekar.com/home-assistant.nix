@@ -1,4 +1,5 @@
 {
+  config,
   lib,
   options,
   pkgs,
@@ -42,7 +43,7 @@ in
     listenAddress = "127.0.0.1";
     openFirewall = false;
     extraArgs = [
-      "--primary-interface=wlan0"
+      "--primary-interface=${config.rpi.iot.wifiInterface}"
       # lt2 connects its Bluetooth adapter through an SSH tunnel to /ble.
       "--ble-proxy"
     ];

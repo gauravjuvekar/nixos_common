@@ -5,7 +5,7 @@
   ...
 }:
 let
-  wifiInterface = "wlan0";
+  wifiInterface = config.rpi.iot.wifiInterface;
   lanInterface = "enabcm6e4ei0";
   ipv4Address = "172.16.50.1";
   ipv4Subnet = "172.16.50.0/24";
@@ -55,15 +55,22 @@ let
   internetAllowedMacs = config.rpi.iot.internetAllowedMacs;
 in
 {
-  options.rpi.iot.internetAllowedMacs = lib.mkOption {
-    type = lib.types.listOf (lib.types.strMatching "([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}");
-    default = [ ];
-    description = "Wi-Fi client MAC addresses permitted to reach the Internet and HTTPS on the Pi's public IPv6 addresses.";
+  options.rpi.iot = {
+    wifiInterface = lib.mkOption {
+      type = lib.types.str;
+      default = "wlx9cefd5f739f7";
+      description = "Wi-Fi interface used for the IoT access point, firewall rules, and Matter.";
+    };
+    internetAllowedMacs = lib.mkOption {
+      type = lib.types.listOf (lib.types.strMatching "([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}");
+      default = [ ];
+      description = "Wi-Fi client MAC addresses permitted to reach the Internet and HTTPS on the Pi's public IPv6 addresses.";
+    };
   };
 
   config = {
     systemd.network.links."10-rpi-iot" = {
-      matchConfig.MACAddress = "dc:a6:32:bb:35:09";
+      matchConfig.MACAddress = "9c:ef:d5:f7:39:f7";
       linkConfig = {
         Name = wifiInterface;
         NamePolicy = "";
@@ -165,7 +172,7 @@ in
       };
     };
 
-    # Restart=always does not cover the stop caused by wlan0 disappearing.
+    # Restart=always does not cover the stop caused by the Wi-Fi interface disappearing.
     systemd.services.hostapd.wantedBy = [ "sys-subsystem-net-devices-${wifiInterface}.device" ];
 
     services.udev.extraRules = ''
