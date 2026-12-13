@@ -14,8 +14,6 @@
 
   nixpkgs.config.allowUnfree = true;
 
-  services.xserver.desktopManager.cinnamon.enable = lib.mkForce false;
-
   systemd.services."xe-daemon".enable = false;
   networking.nameservers = [
     "1.1.1.1#cloudflare-dns.com"

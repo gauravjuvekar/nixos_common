@@ -63,7 +63,12 @@ in
         };
 
         "nixos-system" = {
+          hardware.bluetooth.enable = true;
+          services.blueman.enable = true;
+          services.gvfs.enable = true;
           services.libinput.enable = true;
+          services.udisks2.enable = true;
+          services.upower.enable = true;
           users.users = lib.mkIf (hostinfo.primaryUsername != null) {
             "${hostinfo.primaryUsername}".extraGroups = [ "input" ];
           };

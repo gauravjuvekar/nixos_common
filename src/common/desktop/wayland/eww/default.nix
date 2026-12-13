@@ -85,7 +85,7 @@ in
               name = "cinnamon-sound-settings";
               runtimeInputs = [ pkgs.glib ];
               text = ''
-                exec ${pkgs.cinnamon-common}/bin/cinnamon-settings sound
+                exec ${pkgs.cinnamon}/bin/cinnamon-settings sound
               '';
             };
           in
