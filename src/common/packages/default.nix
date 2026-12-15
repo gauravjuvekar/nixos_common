@@ -32,6 +32,7 @@ in
               pkgs.graphviz
               pkgs.imagemagick
               pkgs.libreoffice
+              pkgs.marktext
               pkgs.mpv
               pkgs.obs-studio
               pkgs.pandoc
@@ -54,6 +55,7 @@ in
               pkgs.ansible-lint
               pkgs.bat
               pkgs.file
+              pkgs.glow
               pkgs.inetutils
               pkgs.inotify-tools
               pkgs.jaq
@@ -62,6 +64,7 @@ in
               pkgs.jqp
               pkgs.jsonschema
               pkgs.libsecret
+              pkgs.mdr
               pkgs.moreutils
               pkgs.openssl
               pkgs.rage
