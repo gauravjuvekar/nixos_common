@@ -258,17 +258,27 @@ let
       [[ -e "$XDG_RUNTIME_DIR/ai-vey-proxy-control/activated" ]]
       kill -0 "$proxy_pid"
       # Exercise the actual package with the same shared socket.
-      mkdir /tmp/extra-rw
+      mkdir -p /tmp/extra-rw /tmp/extra-ro "$HOME/extra-home"
       for target in "$@"; do
         [[ $("$target" --version) == bubblewrap\ * ]]
+        [[ $("$target" --jail-rw /tmp/extra-rw --version) == bubblewrap\ * ]]
         "$target" -- --version
         "$target" --bind /tmp/extra-rw /tmp/extra-rw -- --version
+        "$target" --jail-rw /tmp/extra-rw --jail-ro ../extra-ro --jail-rw=~/extra-home -- --version
         if "$target" --bind /tmp/does-not-exist /tmp/does-not-exist >/dev/null 2>&1; then
           echo "Default bwrap args were not passed to bwrap: $target" >&2
           exit 1
         fi
         if "$target" --bind /tmp/does-not-exist /tmp/does-not-exist -- --version >/dev/null 2>&1; then
           echo "Extra bwrap args were not passed to bwrap: $target" >&2
+          exit 1
+        fi
+        if "$target" --jail-rw /tmp/does-not-exist >/dev/null 2>&1; then
+          echo "Missing --jail-rw path unexpectedly succeeded: $target" >&2
+          exit 1
+        fi
+        if "$target" --jail-rw >/dev/null 2>&1 || "$target" --jail-rw -- --version >/dev/null 2>&1 || "$target" --jail-ro= >/dev/null 2>&1; then
+          echo "Empty --jail-rw/--jail-ro value unexpectedly succeeded: $target" >&2
           exit 1
         fi
         env -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE "$target" -- --version

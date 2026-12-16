@@ -60,12 +60,42 @@ let
           jailedAgents = inputs.jailed-agents.lib.${pkgs.stdenv.hostPlatform.system};
           extraBwrapArgs = jailedAgents.internals.jail.combinators.add-runtime ''
             while (($# > 0)); do
-              if [[ "$1" == "--" ]]; then
-                shift
-                break
-              fi
-              RUNTIME_ARGS+=("$1")
+              _arg="$1"
               shift
+              case "$_arg" in
+                --)
+                  break
+                  ;;
+                --jail-rw | --jail-ro)
+                  if (($# == 0)) || [[ "$1" == "--" ]]; then
+                    echo "Missing path for $_arg" >&2
+                    exit 2
+                  fi
+                  _path="$1"
+                  shift
+                  ;;
+                --jail-rw=* | --jail-ro=*)
+                  _path="''${_arg#*=}"
+                  _arg="''${_arg%%=*}"
+                  ;;
+                *)
+                  RUNTIME_ARGS+=("$_arg")
+                  continue
+                  ;;
+              esac
+              if [[ -z "$_path" ]]; then
+                echo "Missing path for $_arg" >&2
+                exit 2
+              fi
+              if [[ "$_path" == \~ || "$_path" == \~/* ]]; then
+                _path="$HOME''${_path#\~}"
+              fi
+              _path="$(realpath -s -- "$_path")"
+              if [[ "$_arg" == "--jail-rw" ]]; then
+                RUNTIME_ARGS+=(--bind "$_path" "$_path")
+              else
+                RUNTIME_ARGS+=(--ro-bind "$_path" "$_path")
+              fi
             done
           '';
         in
