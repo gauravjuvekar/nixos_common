@@ -258,17 +258,28 @@ let
       [[ -e "$XDG_RUNTIME_DIR/ai-vey-proxy-control/activated" ]]
       kill -0 "$proxy_pid"
       # Exercise the actual package with the same shared socket.
+      mkdir /tmp/extra-rw
       for target in "$@"; do
-        "$target" --version
-        env -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE "$target" --version
-        env -u XDG_SESSION_TYPE WAYLAND_DISPLAY= "$target" --version
+        [[ $("$target" --version) == bubblewrap\ * ]]
+        "$target" -- --version
+        "$target" --bind /tmp/extra-rw /tmp/extra-rw -- --version
+        if "$target" --bind /tmp/does-not-exist /tmp/does-not-exist >/dev/null 2>&1; then
+          echo "Default bwrap args were not passed to bwrap: $target" >&2
+          exit 1
+        fi
+        if "$target" --bind /tmp/does-not-exist /tmp/does-not-exist -- --version >/dev/null 2>&1; then
+          echo "Extra bwrap args were not passed to bwrap: $target" >&2
+          exit 1
+        fi
+        env -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE "$target" -- --version
+        env -u XDG_SESSION_TYPE WAYLAND_DISPLAY= "$target" -- --version
       done
       kill "$proxy_pid"
       wait "$proxy_pid"
       proxy_pid=
       [[ ! -S "$XDG_RUNTIME_DIR/ai-vey-proxy/http.sock" ]]
       for target in "$@"; do
-        if "$target" --version >/tmp/private/missing-proxy.log 2>&1; then
+        if "$target" -- --version >/tmp/private/missing-proxy.log 2>&1; then
           echo "Package started without the shared proxy socket: $target" >&2
           exit 1
         fi

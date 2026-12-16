@@ -56,8 +56,21 @@ let
           name ? "${bin}-jailed",
           ...
         }@args:
+        let
+          jailedAgents = inputs.jailed-agents.lib.${pkgs.stdenv.hostPlatform.system};
+          extraBwrapArgs = jailedAgents.internals.jail.combinators.add-runtime ''
+            while (($# > 0)); do
+              if [[ "$1" == "--" ]]; then
+                shift
+                break
+              fi
+              RUNTIME_ARGS+=("$1")
+              shift
+            done
+          '';
+        in
         addHostEnv pkgs (
-          inputs.jailed-agents.lib.${pkgs.stdenv.hostPlatform.system}.makeJailedAgent (
+          jailedAgents.makeJailedAgent (
             {
               inherit name configPaths;
               pkg = wrapBin pkgs package jailedArgs;
@@ -66,6 +79,9 @@ let
               "pkgs"
               "package"
             ]
+            // {
+              extraJailOptions = (args.extraJailOptions or [ ]) ++ [ extraBwrapArgs ];
+            }
           )
         );
 
