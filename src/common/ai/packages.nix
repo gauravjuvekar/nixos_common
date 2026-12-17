@@ -129,7 +129,7 @@ let
             inherit pkgs jailedAgents;
             baseJailOptions = args.baseJailOptions or jailedAgents.commonJailOptions;
           };
-          sharedProxy = import ./vey/service.nix { inherit pkgs allowedDomains; };
+          sharedProxy = import ./proxy/service.nix { inherit pkgs allowedDomains; };
         in
         (makeJailed (
           builtins.removeAttrs args [ "allowedDomains" ]

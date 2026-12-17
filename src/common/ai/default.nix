@@ -100,8 +100,8 @@ let
   };
   codexJails = makeAgentPackages aiPackages.agents.codex config.programs.codex-jail.package;
   antigravityJails = makeAgentPackages aiPackages.agents.agy config.programs.antigravity-cli.package;
-  allowedDomains = lib.unique config.programs.ai-vey-proxy.allowedDomains;
-  sharedProxy = import ./vey/service.nix { inherit pkgs allowedDomains; };
+  allowedDomains = lib.unique config.programs.ai-proxy.allowedDomains;
+  sharedProxy = import ./proxy/service.nix { inherit pkgs allowedDomains; };
   restrictedNetworkTest = pkgs.callPackage ./tests/network.nix {
     inherit jailedAgents sharedProxy allowedDomains;
     networkOptions = codexJails.restricted.networkOptions;

@@ -69,7 +69,7 @@
           ${agent.moduleName} = import ./src/common/ai/home-module.nix agent;
         }) self.lib.agents
         // {
-          ai-vey-proxy = import ./src/common/ai/proxy-home-module.nix;
+          ai-proxy = import ./src/common/ai/proxy-home-module.nix;
         };
 
       agenix-rekey = inputs.agenix-rekey.configure {

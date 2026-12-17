@@ -92,7 +92,7 @@ in
       cfg.jailedPackage
       cfg.restrictedPackage
     ];
-    programs.ai-vey-proxy = {
+    programs.ai-proxy = {
       enable = true;
       allowedDomains = cfg.restrictedPackage.allowedDomains;
     };

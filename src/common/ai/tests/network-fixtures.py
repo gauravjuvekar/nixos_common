@@ -12,7 +12,7 @@ import threading
 
 IPV4 = "192.0.2.1"
 IPV6 = "2001:db8::1"
-BODY = b"vey-network-fixture\n"
+BODY = b"ai-proxy-network-fixture\n"
 
 
 def question(name):

@@ -5,15 +5,15 @@
   ...
 }:
 let
-  cfg = config.programs.ai-vey-proxy;
-  sharedProxy = import ./vey/service.nix {
+  cfg = config.programs.ai-proxy;
+  sharedProxy = import ./proxy/service.nix {
     inherit pkgs;
     allowedDomains = lib.unique cfg.allowedDomains;
   };
 in
 {
-  options.programs.ai-vey-proxy = {
-    enable = lib.mkEnableOption "the shared VEY proxy for restricted AI agents";
+  options.programs.ai-proxy = {
+    enable = lib.mkEnableOption "the shared proxy for restricted AI agents";
     allowedDomains = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];

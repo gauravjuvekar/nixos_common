@@ -1,4 +1,4 @@
-"""Exercise VEY's real socket activation without a systemd user manager."""
+"""Exercise the shared proxy's real socket activation without a systemd user manager."""
 
 import os
 import pathlib
@@ -18,11 +18,11 @@ def tcp_listeners():
     }
 
 
-def serve(config, vey, shell, runtime):
+def serve(config, proxy, shell, runtime):
     os.umask(0o077)
     runtime = pathlib.Path(runtime)
-    directory = runtime / "ai-vey-proxy-control"
-    shared = runtime / "ai-vey-proxy"
+    directory = runtime / "ai-proxy-test-control"
+    shared = runtime / "ai-proxy"
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     shared.mkdir(mode=0o700, exist_ok=True)
     listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -60,8 +60,8 @@ def serve(config, vey, shell, runtime):
             selector.register(listener, selectors.EVENT_READ)
             selector.select()
         backend = subprocess.Popen(
-            [shell, "-c", 'export LISTEN_PID=$$; exec "$@"', "socket-activated-vey",
-             vey, "-c", config, "-C", str(directory)],
+            [shell, "-c", 'export LISTEN_PID=$$; exec "$@"', "socket-activated-ai-proxy",
+             proxy, "-config", config],
             env=os.environ | {
                 "NOTIFY_SOCKET": str(directory / "notify.sock"),
                 "LISTEN_FDS": "1",
@@ -69,10 +69,10 @@ def serve(config, vey, shell, runtime):
             },
             pass_fds=(listener.fileno(),),
         )
-        assert b"READY=1" in notify.recv(4096).split(b"\n"), "VEY did not notify readiness"
-        assert tcp_listeners() == before, "VEY exposed a TCP listener"
+        assert b"READY=1" in notify.recv(4096).split(b"\n"), "Proxy did not notify readiness"
+        assert tcp_listeners() == before, "Proxy exposed a TCP listener"
         (directory / "activated").touch()
-        raise RuntimeError(f"Shared VEY exited unexpectedly: {backend.wait()}")
+        raise RuntimeError(f"Shared proxy exited unexpectedly: {backend.wait()}")
     finally:
         if backend is not None:
             backend.terminate()

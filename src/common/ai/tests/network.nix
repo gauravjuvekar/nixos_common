@@ -20,7 +20,7 @@ let
     else
       [ domain ]
   ) allowedDomains;
-  wildcardProxy = import ../vey/service.nix {
+  wildcardProxy = import ../proxy/service.nix {
     inherit pkgs;
     allowedDomains = [
       "*.wildcard.test"
@@ -41,7 +41,7 @@ let
     "child.private.test"
   ];
   unitFormat = pkgs.formats.ini { listsAsDuplicateKeys = true; };
-  unitFiles = pkgs.linkFarm "ai-vey-proxy-units" (
+  unitFiles = pkgs.linkFarm "ai-proxy-units" (
     lib.mapAttrsToList (name: unit: {
       name = "${name}.service";
       path = unitFormat.generate "${name}.service" unit;
@@ -51,12 +51,12 @@ let
       path = unitFormat.generate "${name}.socket" unit;
     }) sharedProxy.sockets
   );
-  proxyFixture = pkgs.writeText "vey-proxy-fixture.py" (builtins.readFile ./proxy-fixture.py);
-  privateProxy = import ../vey/service.nix {
+  proxyFixture = pkgs.writeText "ai-proxy-fixture.py" (builtins.readFile ./proxy-fixture.py);
+  privateProxy = import ../proxy/service.nix {
     inherit pkgs;
     allowedDomains = [ "private.test" ];
   };
-  fixtures = pkgs.writeText "vey-network-fixtures.py" (builtins.readFile ./network-fixtures.py);
+  fixtures = pkgs.writeText "ai-proxy-network-fixtures.py" (builtins.readFile ./network-fixtures.py);
   directTargets = [
     "https://192.0.2.1/"
     "https://[2001:db8::1]/"
@@ -69,7 +69,7 @@ let
     "[::1]"
     "192.0.2.1"
   ];
-  fixtureMarker = "vey-network-fixture";
+  fixtureMarker = "ai-proxy-network-fixture";
   directProbe = pkgs.writeShellApplication {
     name = "probe-direct-network";
     runtimeInputs = [
@@ -113,7 +113,7 @@ let
         (import ../restricted-network.nix networkOptions)
         ++ [ jailedAgents.internals.jail.combinators.mount-cwd ]
       );
-  publicProbe = makeProbe "vey-public-network-probe" ''
+  publicProbe = makeProbe "ai-proxy-public-network-probe" ''
     [[ $(readlink /proc/self/ns/net) != "$1" ]]
     [[ $(cat /etc/hostname) == ${lib.escapeShellArg hostname} ]]
     [[ $(cat /proc/sys/kernel/hostname) == ${lib.escapeShellArg hostname} ]]
@@ -135,16 +135,16 @@ let
     [[ "$status" == 405 ]]
     ${lib.getExe directProbe} blocked
     [[ ! -e /nix/var/nix/daemon-socket/socket ]]
-    [[ $(ls -A /run/ai-vey-proxy) == http.sock ]]
+    [[ $(ls -A /run/ai-proxy) == http.sock ]]
     printf 'Jailed HTTPS allow-list, hostname, ports, anonymous CONNECT, IPv4/IPv6/UDP isolation: passed.\n'
   '';
-  privateProbe = makeProbe "vey-private-network-probe" ''
+  privateProbe = makeProbe "ai-proxy-private-network-probe" ''
     # This hostname is allowed; the resolved-IP filter must reject its local IP.
     status=$(curl --silent --max-time 3 --output /dev/null --write-out '%{http_connect}' https://private.test/ || true)
     [[ "$status" == 403 ]]
     printf 'Allowed hostname resolving to a private IP: blocked.\n'
   '';
-  wildcardProbe = makeProbe "vey-wildcard-network-probe" ''
+  wildcardProbe = makeProbe "ai-proxy-wildcard-network-probe" ''
     for host in ${lib.escapeShellArgs wildcardAllowed}; do
       response=$(curl --silent --show-error --cacert "$PWD/ca.pem" --connect-timeout 2 --max-time 3 "https://$host/")
       [[ "$response" == ${lib.escapeShellArg fixtureMarker} ]]
@@ -164,7 +164,7 @@ let
     )
   );
   fixtureRunner = pkgs.writeShellApplication {
-    name = "run-vey-network-checks";
+    name = "run-ai-proxy-network-checks";
     runtimeInputs = [
       pkgs.coreutils
       pkgs.curl
@@ -178,7 +178,7 @@ let
       ip -6 address add 2001:db8::1/128 dev lo nodad
       mkdir -p "$HOME/.codex" "$HOME/.gemini" "$HOME/.config/antigravity" /tmp/private ${lib.escapeShellArgs configDirs}
       openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
-        -keyout /tmp/private/key.pem -out /tmp/private/ca.pem -subj /CN=vey-fixture \
+        -keyout /tmp/private/key.pem -out /tmp/private/ca.pem -subj /CN=ai-proxy-fixture \
         -addext ${
           lib.escapeShellArg (
             "subjectAltName="
@@ -233,17 +233,17 @@ let
       export WAYLAND_DISPLAY=wayland-0 XDG_SESSION_TYPE=wayland
       touch "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
       start_proxy() {
-        python3 ${proxyFixture} "$1" ${lib.getExe sharedProxy.vey} \
+        python3 ${proxyFixture} "$1" ${lib.getExe sharedProxy.proxy} \
           ${pkgs.runtimeShell} "$XDG_RUNTIME_DIR" >/tmp/private/proxy.log 2>&1 &
         proxy_pid=$!
         for ((attempt = 0; attempt < 100; attempt++)); do
-          [[ ! -e "$XDG_RUNTIME_DIR/ai-vey-proxy-control/ready" ]] || break
+          [[ ! -e "$XDG_RUNTIME_DIR/ai-proxy-test-control/ready" ]] || break
           kill -0 "$proxy_pid" || { cat /tmp/private/proxy.log >&2; return 1; }
           sleep 0.05
         done
-        [[ -e "$XDG_RUNTIME_DIR/ai-vey-proxy-control/ready" ]]
+        [[ -e "$XDG_RUNTIME_DIR/ai-proxy-test-control/ready" ]]
         # A listening socket alone must not have started the shared backend.
-        [[ ! -e "$XDG_RUNTIME_DIR/ai-vey-proxy-control/activated" ]]
+        [[ ! -e "$XDG_RUNTIME_DIR/ai-proxy-test-control/activated" ]]
       }
       start_proxy ${sharedProxy.configFile}
       # Concurrent jails must both use this one lazily activated backend.
@@ -255,7 +255,7 @@ let
       wait "$first_pid" || result=1
       wait "$second_pid" || result=1
       if [[ $result != 0 ]]; then cat /tmp/private/proxy.log >&2; exit 1; fi
-      [[ -e "$XDG_RUNTIME_DIR/ai-vey-proxy-control/activated" ]]
+      [[ -e "$XDG_RUNTIME_DIR/ai-proxy-test-control/activated" ]]
       kill -0 "$proxy_pid"
       # Exercise the actual package with the same shared socket.
       mkdir -p /tmp/extra-rw /tmp/extra-ro "$HOME/extra-home"
@@ -287,15 +287,15 @@ let
       kill "$proxy_pid"
       wait "$proxy_pid"
       proxy_pid=
-      [[ ! -S "$XDG_RUNTIME_DIR/ai-vey-proxy/http.sock" ]]
+      [[ ! -S "$XDG_RUNTIME_DIR/ai-proxy/http.sock" ]]
       for target in "$@"; do
         if "$target" -- --version >/tmp/private/missing-proxy.log 2>&1; then
           echo "Package started without the shared proxy socket: $target" >&2
           exit 1
         fi
-        [[ $(cat /tmp/private/missing-proxy.log) == *'systemctl --user start ai-vey-proxy.socket'* ]]
+        [[ $(cat /tmp/private/missing-proxy.log) == *'systemctl --user start ai-proxy.socket'* ]]
       done
-      rm "$XDG_RUNTIME_DIR/ai-vey-proxy-control/activated"
+      rm "$XDG_RUNTIME_DIR/ai-proxy-test-control/activated"
       # Restart the same fixture with private.test allowed to isolate the IP filter.
       start_proxy ${privateProxy.configFile}
       ${lib.getExe privateProbe} || { cat /tmp/private/proxy.log >&2; exit 1; }
@@ -303,19 +303,19 @@ let
       kill "$proxy_pid"
       wait "$proxy_pid"
       proxy_pid=
-      rm -f "$XDG_RUNTIME_DIR/ai-vey-proxy-control/activated"
+      rm -f "$XDG_RUNTIME_DIR/ai-proxy-test-control/activated"
       start_proxy ${wildcardProxy.configFile}
       ${lib.getExe wildcardProbe} || { cat /tmp/private/proxy.log >&2; exit 1; }
       printf 'Unix permissions, socket activation, no TCP listener, concurrent sessions and package startup: passed.\n'
     '';
   };
-  passwd = pkgs.writeText "vey-check-passwd" "root:x:0:0:root:/root:/bin/sh\n";
-  group = pkgs.writeText "vey-check-group" "root:x:0:\n";
-  hosts = pkgs.writeText "vey-check-hosts" "127.0.0.1 localhost\n::1 localhost\n";
-  resolv = pkgs.writeText "vey-check-resolv.conf" "nameserver 127.0.0.1\n";
+  passwd = pkgs.writeText "ai-proxy-check-passwd" "root:x:0:0:root:/root:/bin/sh\n";
+  group = pkgs.writeText "ai-proxy-check-group" "root:x:0:\n";
+  hosts = pkgs.writeText "ai-proxy-check-hosts" "127.0.0.1 localhost\n::1 localhost\n";
+  resolv = pkgs.writeText "ai-proxy-check-resolv.conf" "nameserver 127.0.0.1\n";
 in
 pkgs.writeShellApplication {
-  name = "test-vey-network";
+  name = "test-ai-proxy-network";
   runtimeInputs = [ pkgs.coreutils ];
   # Linux requires CAP_SETFCAP to map UID 0 again in the nested jails.
   text = ''
