@@ -100,6 +100,35 @@ let
   };
   codexJails = makeAgentPackages aiPackages.agents.codex config.programs.codex-jail.package;
   antigravityJails = makeAgentPackages aiPackages.agents.agy config.programs.antigravity-cli.package;
+  # t3code only treats basenames agy/antigravity as the CLI (skipping the localharness_external check),
+  # runs `agy acp` without `--`, and passes auth env vars that bwrap --clearenv drops.
+  makeT3codeAgy =
+    name: package:
+    pkgs.writeTextFile {
+      name = "t3code-${name}";
+      destination = "/libexec/${name}/agy";
+      executable = true;
+      text = ''
+        #!${lib.getExe pkgs.bash}
+        set -euo pipefail
+        bwrap_args=()
+        for var in BROWSER ELECTRON_RUN_AS_NODE GEMINI_API_KEY GOOGLE_API_KEY; do
+          if [[ -n "''${!var:-}" ]]; then
+            bwrap_args+=(--setenv "$var" "''${!var}")
+          fi
+        done
+        exec ${lib.getExe package} "''${bwrap_args[@]}" -- "$@"
+      '';
+      checkPhase = ''
+        ${pkgs.stdenv.shellDryRun} "$target"
+        mock=$(mktemp)
+        sed "s|${lib.getExe package}|${lib.getExe' pkgs.coreutils "printf"} '%s\\\\n'|" "$target" > "$mock"
+        chmod +x "$mock"
+        [[ "$(env -i "$mock" acp)" == $'--\nacp' ]]
+        [[ "$(env -i BROWSER="node -e x" ELECTRON_RUN_AS_NODE=1 GEMINI_API_KEY= "$mock" acp)" == $'--setenv\nBROWSER\nnode -e x\n--setenv\nELECTRON_RUN_AS_NODE\n1\n--\nacp' ]]
+        rm -f "$mock"
+      '';
+    };
   allowedDomains = lib.unique config.programs.ai-proxy.allowedDomains;
   sharedProxy = import ./proxy/service.nix { inherit pkgs allowedDomains; };
   restrictedNetworkTest = pkgs.callPackage ./tests/network.nix {
@@ -180,6 +209,8 @@ in
           ]
           ++ lib.optionals domain_is_personal [
             agentBrowser
+            (makeT3codeAgy "agy-jailed" antigravityJails.jailed)
+            (makeT3codeAgy "agy-restricted" antigravityJails.restricted)
             (pkgs.t3code.override { inherit codex; })
           ];
         })
