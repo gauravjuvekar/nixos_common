@@ -79,6 +79,16 @@ in
         };
 
       "nixos-system" = {
+        # Upstream setup.py names the package "snappergui", mismatching pname "snapper-gui",
+        # which broke after https://github.com/NixOS/nixpkgs/pull/586294 (no snapper-gui issue yet).
+        nixpkgs.overlays = [
+          (_final: prev: {
+            snapper-gui = prev.snapper-gui.overrideAttrs {
+              dontCheckPythonMetadata = true;
+            };
+          })
+        ];
+
         environment.systemPackages = [
           pkgs.curl
           pkgs.delve
