@@ -12,10 +12,23 @@ let
       src = prev.fetchFromGitHub {
         owner = "gauravjuvekar";
         repo = "ydiff";
-        rev = "c68e7d7259bb3df332ca0d98c8bec75729a98457";
-        hash = "sha256-NKMuuKPY/FEOszeJZ0P0xyO/oTxbVvJD+AFfnit5zLM=";
+        rev = "57a0aac0244298180a9c9d55d555404b513a125b";
+        hash = "sha256-UDCOutmOqEQAsbsnj/JTlDRS90ILXDskA5iv/SseNOk=";
       };
-      doInstallCheck = false;
+      # Upstream master switched _VCS_INFO commands from lists to strings.
+      patchPhase = ''
+        substituteInPlace ydiff.py \
+          --replace-fail "'git " "'${lib.getExe prev.gitMinimal} " \
+          --replace-fail "'hg " "'${lib.getExe prev.mercurial} " \
+          --replace-fail "'svn " "'${lib.getExe prev.subversion} " \
+          --replace-fail "'p4 " "'${lib.getExe prev.p4} " \
+          --replace-fail "['less'" "['${lib.getExe prev.less}'"
+        substituteInPlace tests/test_ydiff.py \
+          --replace-fail /bin/rm rm \
+          --replace-fail /bin/sh sh
+        patchShebangs setup.py
+        patchShebangs tests/*.sh
+      '';
     });
   };
   myPkgs = pkgs.extend myYdiffOverlay;
@@ -45,7 +58,7 @@ in
           ];
 
         home.shellAliases = {
-          "dy" = "ydiff -H change -H whole-line -s -w0 --wrap --";
+          "dy" = "ydiff -H whole-line";
         };
 
         programs.delta = {
