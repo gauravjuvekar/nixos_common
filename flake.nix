@@ -50,6 +50,11 @@
     nixpkgs-patcher = {
       url = "github:gepbird/nixpkgs-patcher";
     };
+    # poetry: relax findpython dependency (https://github.com/NixOS/nixpkgs/pull/607300)
+    nixpkgs-patch-pr-607300 = {
+      url = "https://github.com/NixOS/nixpkgs/pull/607300.diff";
+      flake = false;
+    };
     systems = {
       url = "github:nix-systems/default";
     };
