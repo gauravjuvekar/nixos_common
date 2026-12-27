@@ -34,7 +34,14 @@ in
           pkgs.cargo-hack
           pkgs.cargo-lock
           pkgs.cargo-outdated
-          pkgs.cargo-play
+          (pkgs.cargo-play.overrideAttrs (old: {
+            # Integration tests locate cargo-play via current_exe() assuming the pre-Cargo-1.100
+            # deps/ layout, which broke after https://github.com/NixOS/nixpkgs/pull/586088 (no cargo-play issue yet).
+            cargoTestFlags = (old.cargoTestFlags or [ ]) ++ [
+              "--bins"
+              "--lib"
+            ];
+          }))
           pkgs.cargo-sort
           pkgs.cargo-vet
           pkgs.cargo-watch
