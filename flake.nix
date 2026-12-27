@@ -55,6 +55,11 @@
       url = "https://github.com/NixOS/nixpkgs/pull/607300.diff";
       flake = false;
     };
+    # nix-du: 1.2.4 -> 1.2.6 (https://github.com/NixOS/nixpkgs/pull/607596)
+    nixpkgs-patch-pr-607596 = {
+      url = "https://github.com/NixOS/nixpkgs/pull/607596.diff";
+      flake = false;
+    };
     systems = {
       url = "github:nix-systems/default";
     };

@@ -428,6 +428,18 @@
         "url": "https://github.com/NixOS/nixpkgs/pull/607300.diff"
       }
     },
+    "nixpkgs-patch-pr-607596": {
+      "flake": false,
+      "locked": {
+        "narHash": "sha256-slwmfMLXKTZVf3ajOko0vNOs7XVl4++wuqaKbmgmS1c=",
+        "type": "file",
+        "url": "https://github.com/NixOS/nixpkgs/pull/607596.diff"
+      },
+      "original": {
+        "type": "file",
+        "url": "https://github.com/NixOS/nixpkgs/pull/607596.diff"
+      }
+    },
     "nixpkgs-patcher": {
       "locked": {
         "lastModified": 1793529490,
@@ -496,6 +508,7 @@
         "nixpkgs": "nixpkgs_2",
         "nixpkgs-master": "nixpkgs-master",
         "nixpkgs-patch-pr-607300": "nixpkgs-patch-pr-607300",
+        "nixpkgs-patch-pr-607596": "nixpkgs-patch-pr-607596",
         "nixpkgs-patcher": "nixpkgs-patcher",
         "systems": "systems_2"
       }
