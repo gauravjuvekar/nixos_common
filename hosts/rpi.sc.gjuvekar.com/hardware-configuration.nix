@@ -23,6 +23,8 @@
   boot.swraid.enable = lib.mkForce false;
 
   boot.kernelPackages = pkgs.linuxPackages_latest;
+  # Work around Linux 7.4 CPU 0 soft lockup when hci_uart binds to BCM2836:00 (serial0-0).
+  boot.blacklistedKernelModules = [ "hci_uart" ];
   boot.initrd.availableKernelModules = [
     "vc4"
     "bcm2835_dma"
