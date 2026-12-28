@@ -30,6 +30,9 @@ in
   };
   systemd.network.networks."10-rpi-lan" = {
     matchConfig.MACAddress = lanMac;
+    # Wait for both IPv4 and IPv6 routing before network-online.target so
+    # ddns-updater's initial IPv6 check does not race IPv6 RA/DHCPv6.
+    linkConfig.RequiredFamilyForOnline = "both";
     networkConfig.DHCP = "yes";
     # Preserve the existing DHCP client identity and machine-id on upgrade.
   };
