@@ -39,7 +39,6 @@ in
     ssh = {
       enable = true;
       port = 2222;
-      authorizedKeys = config.users.users.root.openssh.authorizedKeys.keys;
       extraConfig = ''
         PermitRootLogin prohibit-password
         PubkeyAuthentication yes
