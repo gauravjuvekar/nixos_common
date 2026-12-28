@@ -172,6 +172,11 @@ in
     requires = [ "acme-order-renew-${backendDomain}.service" ];
     after = [ "acme-order-renew-${backendDomain}.service" ];
     serviceConfig = {
+      # Kanidmd warns when server.toml in /nix/store is world-readable;
+      # LoadCredential provides a 0400 copy at %d/server.toml.
+      LoadCredential = [ "server.toml:${config.environment.etc."kanidm/server.toml".source}" ];
+      ExecStartPre = lib.mkForce "${kanidm}/bin/kanidmd domain rename -c %d/server.toml";
+      ExecStart = lib.mkForce "${kanidm}/bin/kanidmd server -c %d/server.toml";
       ExecReload = "${pkgs.coreutils}/bin/kill -HUP $MAINPID";
       # Removing the domain image restores the default logo; hide that too.
       BindReadOnlyPaths = [ "${customCss}:${kanidm}/ui/hpkg/override.css" ];
