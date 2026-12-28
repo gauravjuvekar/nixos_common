@@ -35,6 +35,8 @@
   ];
   boot.initrd.kernelModules = [
     "nvidia"
+    "nvidia_modeset"
+    "nvidia_drm"
     "dm_crypt"
     "raid1"
   ];
