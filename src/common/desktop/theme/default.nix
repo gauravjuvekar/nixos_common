@@ -26,6 +26,10 @@ in
             gtk = {
               enable = true;
               colorScheme = "dark";
+              iconTheme = {
+                name = "Mint-Y";
+                package = pkgs.mint-y-icons;
+              };
               theme = {
                 name = gtkTheme;
                 package = pkgs.mint-themes;
@@ -35,7 +39,10 @@ in
               GTK_THEME = gtkTheme;
             };
             home.packages = [
+              pkgs.adwaita-icon-theme
+              pkgs.hicolor-icon-theme
               pkgs.mint-x-icons
+              pkgs.xapp-symbolic-icons
             ];
           };
 
