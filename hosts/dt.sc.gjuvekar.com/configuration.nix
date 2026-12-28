@@ -20,6 +20,7 @@
     isLocalGraphical = true;
     isRemotelyAccessible = true;
     isNixRemoteBuilder = true;
+    isWindowsMultiboot = true;
     hostname = "dt";
     domainname = "sc.gjuvekar.com";
     primaryUsername = "gaurav";

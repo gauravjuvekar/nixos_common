@@ -30,6 +30,7 @@ in
         };
         isNixRemoteBuilder = lib.mkEnableOption "trusted remote Nix builds over SSH and a signed binary cache";
         useNixRemoteBuilder = lib.mkEnableOption "using dt.local as a remote Nix builder";
+        isWindowsMultiboot = lib.mkEnableOption "Windows multiboot support";
         isLaptop = lib.mkOption {
           type = lib.types.bool;
           description = "Is laptop?";
