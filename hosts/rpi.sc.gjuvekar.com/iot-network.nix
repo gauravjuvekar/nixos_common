@@ -91,8 +91,8 @@ in
         IPv6AcceptRA = false;
         LinkLocalAddressing = "ipv6";
         IPv6SendRA = true;
-        # Avahi publishes rpi.local; resolved only performs mDNS lookups.
-        MulticastDNS = "resolve";
+        # Avahi handles mDNS publishing and resolution on this interface.
+        MulticastDNS = false;
         LLMNR = false;
       };
       # Android supports IPv6-only Wi-Fi, but its provisioning check excludes
