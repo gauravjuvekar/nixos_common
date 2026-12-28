@@ -60,5 +60,6 @@
   swapDevices = lib.mkForce [ ];
   hardware.enableRedistributableFirmware = true;
   nixpkgs.hostPlatform = lib.mkDefault "aarch64-linux";
-  powerManagement.cpuFreqGovernor = lib.mkDefault "ondemand";
+  # UEFI/ACPI on the Pi 4 exposes no cpufreq interface, so cpupower always fails.
+  powerManagement.cpuFreqGovernor = null;
 }
