@@ -68,7 +68,7 @@ let
           RUNTIME_ARGS+=(
             --setenv WAYLAND_DISPLAY "$WAYLAND_DISPLAY"
             --setenv XDG_RUNTIME_DIR "$XDG_RUNTIME_DIR"
-            --setenv XDG_SESSION_TYPE "$XDG_SESSION_TYPE"
+            --setenv XDG_SESSION_TYPE "''${XDG_SESSION_TYPE:-wayland}"
             --ro-bind "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
           )
         fi
@@ -81,7 +81,10 @@ let
     # Home Manager writes Git's global config here, rather than ~/.gitconfig.
     extraReadonlyDirs = [ "${config.xdg.configHome}/git" ];
     extraReadwriteDirs = [ "${config.home.homeDirectory}/.agents/skills" ];
-    extraPkgs = lib.optionals config.programs.delta.enableGitIntegration [ pkgs.delta ];
+    extraPkgs = [
+      pkgs.wl-clipboard
+    ]
+    ++ lib.optionals config.programs.delta.enableGitIntegration [ pkgs.delta ];
   };
   makeAgentPackages = agent: package: {
     jailed = agent.makeJailed (

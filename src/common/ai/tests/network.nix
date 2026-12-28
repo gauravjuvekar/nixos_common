@@ -283,6 +283,7 @@ let
         fi
         env -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE "$target" -- --version
         env -u XDG_SESSION_TYPE WAYLAND_DISPLAY= "$target" -- --version
+        env -u XDG_SESSION_TYPE "$target" -- --version
       done
       kill "$proxy_pid"
       wait "$proxy_pid"
