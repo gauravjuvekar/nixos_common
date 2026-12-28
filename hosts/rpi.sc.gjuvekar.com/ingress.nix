@@ -81,8 +81,7 @@ in
       after = [ keyService.name ];
       environment = {
         GCE_PROJECT = "gjuvekar-com-infra";
-        # Omit GCE_ZONE_ID so lego discovers the zone via ManagedZones.List
-        # instead of ManagedZones.Get; rpi-sc-ingress-acme lacks dns.managedZones.get.
+        GCE_ZONE_ID = "rpi-sc";
         GCE_SERVICE_ACCOUNT_FILE = "/run/ingress-acme/gcp-credentials.json";
       };
       preStart = ''
