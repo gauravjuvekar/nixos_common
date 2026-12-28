@@ -58,6 +58,14 @@
 
   # The LV exists, but swap is disabled in the running configuration.
   swapDevices = lib.mkForce [ ];
+  # Without swap (and with no slices opted in), systemd-oomd only logs a
+  # degraded-mode warning. Keep its policy user for systemd's org.freedesktop.oom1.conf.
+  systemd.oomd.enable = false;
+  users.users.systemd-oom = {
+    isSystemUser = true;
+    group = "systemd-oom";
+  };
+  users.groups.systemd-oom = { };
   hardware.enableRedistributableFirmware = true;
   nixpkgs.hostPlatform = lib.mkDefault "aarch64-linux";
   # UEFI/ACPI on the Pi 4 exposes no cpufreq interface, so cpupower always fails.
