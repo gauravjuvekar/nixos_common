@@ -24,8 +24,13 @@ in
   services.home-assistant = {
     enable = true;
     customComponents = [ pkgs.home-assistant-custom-components.auth_oidc ];
-    extraComponents =
-      defaultComponents ++ lib.optional (!(lib.elem "matter" defaultComponents)) "matter";
+    extraComponents = lib.unique (
+      defaultComponents
+      ++ [
+        "isal"
+        "matter"
+      ]
+    );
     config = {
       default_config = { };
       homeassistant = {
