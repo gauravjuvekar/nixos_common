@@ -132,7 +132,8 @@ in
   security.acme = {
     acceptTerms = true;
     certs.${backendDomain} = {
-      # The backend's CAA must allow lego's ACME account.
+      # Distinct email keeps the Kanidm backend on its own ACME account while sharing ec384 defaults.
+      email = "gauravjuvekar+kanidm@gmail.com";
       server = config.services.caddy.acmeCA;
       dnsProvider = "gcloud";
       group = "kanidm";
@@ -168,9 +169,10 @@ in
   };
 
   systemd.services.kanidm = {
-    # Start after ACME has issued a trusted certificate.
-    requires = [ "acme-order-renew-${backendDomain}.service" ];
-    after = [ "acme-order-renew-${backendDomain}.service" ];
+    # Wait for the base ACME unit so Kanidm still starts with its existing cert
+    # if renewal fails (e.g. while updating CAA); reloadServices reloads on renewal.
+    wants = [ "acme-${backendDomain}.service" ];
+    after = [ "acme-${backendDomain}.service" ];
     serviceConfig = {
       # Kanidmd warns when server.toml in /nix/store is world-readable;
       # LoadCredential provides a 0400 copy at %d/server.toml.

@@ -19,14 +19,16 @@ let
 in
 {
   security.acme = {
-    defaults.email = "gauravjuvekar@gmail.com";
+    defaults = {
+      email = "gauravjuvekar@gmail.com";
+      accountKeyType = "ec384";
+      keyType = "ec384";
+    };
     certs.${certName} = {
       server = config.services.caddy.acmeCA;
       extraDomainNames = lib.remove certName (builtins.attrNames hosts);
       group = config.services.caddy.group;
       reloadServices = [ "caddy.service" ];
-      # Keep the existing Kanidm backend certificate on its own ACME account.
-      keyType = "ec384";
       dnsProvider = "gcloud";
       dnsResolver = "1.1.1.1:53,[2606:4700:4700::1111]:53";
     };
