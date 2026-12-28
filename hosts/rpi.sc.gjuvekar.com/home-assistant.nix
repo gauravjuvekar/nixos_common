@@ -56,6 +56,9 @@ in
         use_x_forwarded_for = true;
         trusted_proxies = [ "127.0.0.1" ];
       };
+      # NixOS injects lovelace.resources = [] even when customLovelaceModules is
+      # empty, triggering a storage-mode warning (https://github.com/NixOS/nixpkgs/issues/482219).
+      lovelace.resources = null;
     };
   };
 
