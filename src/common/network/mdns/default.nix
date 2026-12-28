@@ -36,6 +36,9 @@ in
         (lib.mkIf config.services.avahi.enable {
           # Prevent systemd-resolved from binding UDP 5353 alongside Avahi.
           services.resolved.settings.Resolve.MulticastDNS = false;
+          # Avahi's D-Bus policy references group="netdev", which NixOS omits
+          # (https://github.com/NixOS/nixpkgs/issues/5404).
+          users.groups.netdev = { };
         })
       ];
     }
