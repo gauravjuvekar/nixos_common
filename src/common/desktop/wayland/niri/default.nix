@@ -13,6 +13,37 @@ let
       nixos-system = config.hostinfo;
     }
     ."${moduleContext}";
+
+  # Pin past 4.1.0 for EIS socket flush (https://github.com/lamco-admin/xdg-desktop-portal-generic/pull/11)
+  # and shifted keysym handling (https://github.com/lamco-admin/xdg-desktop-portal-generic/pull/10).
+  xdg-desktop-portal-generic = pkgs.xdg-desktop-portal-generic.overrideAttrs (
+    _finalAttrs: prevAttrs: {
+      version = "4.1.0-unstable-2026-12-28";
+
+      src = pkgs.fetchFromGitHub {
+        owner = "lamco-admin";
+        repo = "xdg-desktop-portal-generic";
+        rev = "1b193f2e51adc99edeb8f11108cbe8bcc0c81cf3";
+        hash = "sha256-vCDUBIHQzVx4Fr7mBtF9+Ghji5vczv26q+Jf55cmwFc=";
+      };
+
+      cargoHash = "sha256-H9IJjUEPOt5tnTNXnAlFRQBEpHX82M23KqkZXdtDQVg=";
+
+      # Upstream orders the unit After=xdg-desktop-portal.service (no upstream issue),
+      # which deadlocks D-Bus activation while xdg-desktop-portal starts.
+      postPatch = (prevAttrs.postPatch or "") + ''
+        substituteInPlace data/xdg-desktop-portal-generic.service \
+          --replace-fail 'After=xdg-desktop-portal.service' $'After=graphical-session.target\nRequisite=graphical-session.target'
+      '';
+
+      # nixpkgs installs xdg-desktop-portal-generic.service under share/systemd/user
+      # (introduced in NixOS/nixpkgs#548873, no issue), which systemd.packages ignores.
+      postInstall = (prevAttrs.postInstall or "") + ''
+        mkdir -p $out/lib/systemd
+        mv $out/share/systemd/user $out/lib/systemd/user
+      '';
+    }
+  );
 in
 {
   config =
@@ -284,6 +315,14 @@ in
           programs.niri = {
             enable = true;
             useNautilus = false;
+          };
+
+          # Niri does not implement the RemoteDesktop portal yet
+          # (https://github.com/niri-wm/niri/issues/390); bridge RemoteDesktop
+          # and EIS to Niri's wlr virtual pointer/keyboard protocols.
+          xdg.portal = {
+            extraPortals = [ xdg-desktop-portal-generic ];
+            config.niri."org.freedesktop.impl.portal.RemoteDesktop" = "generic";
           };
         };
       }
