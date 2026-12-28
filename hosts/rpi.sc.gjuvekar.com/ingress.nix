@@ -13,6 +13,7 @@ let
   };
   certName = "idm.gjuvekar.com";
   cert = config.security.acme.certs.${certName};
+  certService = "acme-${certName}";
   renewService = "acme-order-renew-${certName}";
   caHost = "acme-v02.api.letsencrypt.org";
 in
@@ -65,8 +66,10 @@ in
 
   systemd.services = {
     caddy = {
-      requires = [ "${renewService}.service" ];
-      after = [ "${renewService}.service" ];
+      # Wait for the base ACME unit so Caddy still starts with existing or
+      # self-signed certs if renewal fails; reloadServices reloads on renewal.
+      wants = [ "${certService}.service" ];
+      after = [ "${certService}.service" ];
       serviceConfig = {
         StateDirectoryMode = "0700";
         UMask = "0077";
@@ -78,7 +81,8 @@ in
       after = [ keyService.name ];
       environment = {
         GCE_PROJECT = "gjuvekar-com-infra";
-        GCE_ZONE_ID = "rpi-sc";
+        # Omit GCE_ZONE_ID so lego discovers the zone via ManagedZones.List
+        # instead of ManagedZones.Get; rpi-sc-ingress-acme lacks dns.managedZones.get.
         GCE_SERVICE_ACCOUNT_FILE = "/run/ingress-acme/gcp-credentials.json";
       };
       preStart = ''
