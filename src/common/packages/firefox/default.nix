@@ -16,6 +16,14 @@ let
     ."${moduleContext}";
 
   domain_is_personal = lib.strings.hasSuffix ".gjuvekar.com" hostinfo.domainname;
+  strictDoT =
+    osConfig != null
+    && osConfig.services.resolved.enable
+    && lib.elem osConfig.services.resolved.settings.Resolve.DNSOverTLS [
+      true
+      "true"
+      "yes"
+    ];
   firefox_addons = inputs.firefox-addons.outputs.packages.${pkgs.stdenv.hostPlatform.system};
 in
 {
@@ -29,7 +37,16 @@ in
               isDefault = domain_is_personal;
               id = 0;
               settings = {
-                "network.trr.mode" = if domain_is_personal then 3 else 0;
+                # Under strict system DNSOverTLS, mode 2 keeps DoH preferred
+                # while falling back to systemd-resolved (still strict DoT by
+                # default, or DHCP DNS on allowlisted connections).
+                "network.trr.mode" =
+                  if !domain_is_personal then
+                    0
+                  else if strictDoT then
+                    2
+                  else
+                    3;
                 "app.shield.optoutstudies.enabled" = false;
                 "browser.bookmarks.restore_default_bookmarks" = false;
                 "browser.bookmarks.showMobileBookmarks" = false;

@@ -96,6 +96,10 @@ in
             ];
         };
 
+        networking.networkmanager.allowDhcpDnsConnections = [
+          config.networking.networkmanager.ensureProfiles.profiles.nv_visitor.connection.id
+        ];
+
         age.secrets = {
           wifi-passwd-gaurav1.rekeyFile = ../../../../keys/secrets/wifi-passwd-gaurav1.age;
           wifi-passwd-nv_visitor.rekeyFile = ../../../../keys/secrets/wifi-passwd-nv_visitor.age;
