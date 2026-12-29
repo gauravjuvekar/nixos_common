@@ -20,13 +20,24 @@
             ];
             text = ''
               hci=$1
-              info=$(btmgmt --index "$hci" info)
-              addr=$(
+
+              read_addr() {
+                local info
+                info=$(btmgmt --index "$hci" info 2>/dev/null) || return 1
                 awk -v hci="$hci" '
                   /^hci[0-9]+:/ { in_hci = ($1 == hci ":" && $2 == "Primary"); next }
                   in_hci && $1 == "addr" { print toupper($2); exit }
                 ' <<< "$info"
-              )
+              }
+
+              addr=""
+              for ((i = 0; i < 25; i++)); do
+                addr=$(read_addr || true)
+                if [[ $addr =~ ^([0-9A-F]{2}):([0-9A-F]{2}:[0-9A-F]{2}:[0-9A-F]{2}:[0-9A-F]{2}:[0-9A-F]{2})$ ]]; then
+                  break
+                fi
+                sleep 0.2
+              done
 
               if [[ ! $addr =~ ^([0-9A-F]{2}):([0-9A-F]{2}:[0-9A-F]{2}:[0-9A-F]{2}:[0-9A-F]{2}:[0-9A-F]{2})$ ]]; then
                 echo "Could not determine Bluetooth address for $hci (got '$addr')" >&2
@@ -42,14 +53,31 @@
                 exit 0
               fi
 
-              # Retry briefly in case bluetoothd auto-enabled the controller on hotplug.
+              # hciconfig down (HCIDEVDOWN) clears HCI_AUTO_OFF and closes hdev; btmgmt
+              # power off is a no-op during the post-setup HCI_AUTO_OFF window, leaving
+              # HCI_UP set so hci_power_on returns early without clearing HCI_CONFIG or
+              # re-adding the index.
+              applied=0
               for _ in 1 2 3; do
-                if btmgmt --index "$hci" power off && btmgmt --index "$hci" public-addr "$new_addr"; then
-                  exit 0
+                if hciconfig "$hci" down && btmgmt --index "$hci" public-addr "$new_addr"; then
+                  applied=1
+                  break
                 fi
                 sleep 0.5
               done
 
+              if [[ $applied -ne 1 ]]; then
+                exit 1
+              fi
+
+              for ((i = 0; i < 25; i++)); do
+                if [[ $(read_addr || true) == "$new_addr" ]]; then
+                  exit 0
+                fi
+                sleep 0.2
+              done
+
+              echo "Timed out waiting for $hci to reappear with address $new_addr" >&2
               exit 1
             '';
           };
