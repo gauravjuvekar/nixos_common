@@ -20,3 +20,5 @@ nixpkgs-patch-pr-<num> = {
 Lock only that input with `nix flake update nixpkgs-patch-pr-<num>`.
 
 If no fix PR exists, implement the local workaround and add a comment beside it linking the matching nixpkgs issue (or the PR that introduced the regression, noting that no dedicated issue exists) so it is clear when the workaround can be removed. If a fix is already in the pinned `nixpkgs`, remove the workaround.
+
+Whenever you add, change, or remove a `nixpkgs-patch-pr-<num>` input, a `nixpkgs-master` prefetch, or a local workaround, also update `HACKS.md` following the `track-hacks` skill (including a `https://nixpk.gs/pr-tracker.html?pr=<num>` tracker link for nixpkgs PRs).
